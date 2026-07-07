@@ -1,0 +1,189 @@
+@import "tailwindcss";
+
+/* -- Light values -- */
+:root {
+  --bg: #ffffff;
+  --background: #f3f4f6;
+  --fg: #171717;
+  --card: #ffffff;
+  --card2: #f2f2f2;
+  --cardsBG: #e8e8e8;
+  --border: #d1d5db;
+  --border2: #cdd2d9;
+  --border3: #1f2937;
+  --muted: #6b7280;
+  --accent: #000000;
+  --crem: #efeae2;
+  --chat-active: #d1ffe7;
+  --bubble-sent: #dcf8c6;
+  --bubble-received: #ffffff;
+  --bubble-failed: #fff5f5;
+  --avatar-bg: #f0f2f5;
+  --tag-bg: #f0f2f5;
+  --tag-fg: #111b21;
+  --font-sans: var(--font-sans);
+  --meta-color: #2563eb;
+  --whatsapp-color: #16a34a;
+  --website-color: #06b6d4;
+  --justdial-color: #f59e0b;
+  --indiamart-color: #16a34a;
+  --sulekha-color: #a855f7;
+  --99acres-color: #ec4899;
+  --housing-color: #14b8a6;
+  --magicbricks-color: #ef4444;
+
+  --red-theme: #b91c1c;
+  --yellow-theme: #b45309;
+  --blue-theme: #1d4ed8;
+  --green-theme: #15803d;
+
+  --low-red: rgba(239, 68, 68, 0.08);
+  --low-yellow: rgba(245, 158, 11, 0.08);
+  --low-green: rgba(16, 185, 129, 0.08);
+  --low-blue: rgba(59, 130, 246, 0.08);
+  --low-purple: rgba(139, 92, 246, 0.08);
+
+  --hard-red: #b91c1c;
+  --hard-yellow: #aaa31c;
+  --hard-green: #065f46;
+  --hard-blue: #1e40af;
+  --hard-purple: #6d28d9;
+}
+
+.dark {
+  --bg: #0a0a0a;
+  --background: #0a0a0a;
+  --fg: #ededed;
+  --card: #0f1724;
+  --card2: #080d14;
+  --cardsBG: #202020;
+  --border: #1f2937;
+  --border2: #4d5767;
+  --border3: #d1d5db;
+  --muted: #9ca3af;
+  --accent: #ffffff;
+  --crem: #080d14;
+  --chat-active: #0d1a14;
+  --bubble-sent: #054735;
+  --bubble-received: #202c33;
+  --bubble-failed: #3e1414;
+  --avatar-bg: #2a3942;
+  --tag-bg: #233138;
+  --tag-fg: #aebac1;
+
+  --red-theme: #f87171;
+  --yellow-theme: #fbbf24;
+  --blue-theme: #60a5fa;
+  --green-theme: #4ade80;
+
+  --low-red: rgba(239, 68, 68, 0.15);
+  --low-yellow: rgba(245, 158, 11, 0.15);
+  --low-green: rgba(16, 185, 129, 0.15);
+  --low-blue: rgba(59, 130, 246, 0.15);
+  --low-purple: rgba(139, 92, 246, 0.15);
+
+  --hard-red: #f87171;
+  --hard-yellow: #fbbf24;
+  --hard-green: #34d399;
+  --hard-blue: #60a5fa;
+  --hard-purple: #c084fc;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--fg);
+  --color-cardsBG: var(--cardsBG);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-border: var(--border);
+  --color-border2: var(--border2);
+  --color-border3: var(--border3);
+  --color-crem: var(--crem);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-chat-active: var(--chat-active);
+  --color-bubble-sent: var(--bubble-sent);
+  --color-bubble-received: var(--bubble-received);
+  --color-bubble-failed: var(--bubble-failed);
+  --color-avatar-bg: var(--avatar-bg);
+  --color-tag-bg: var(--tag-bg);
+  --color-tag-fg: var(--tag-fg);
+  --color-red-theme: var(--red-theme);
+  --color-yellow-theme: var(--yellow-theme);
+  --color-blue-theme: var(--blue-theme);
+  --color-green-theme: var(--green-theme);
+
+  --color-lowRed: var(--low-red);
+  --color-hardRed: var(--hard-red);
+  --color-lowYellow: var(--low-yellow);
+  --color-hardYellow: var(--hard-yellow);
+  --color-lowGreen: var(--low-green);
+  --color-hardGreen: var(--hard-green);
+  --color-lowBlue: var(--low-blue);
+  --color-hardBlue: var(--hard-blue);
+  --color-lowPurple: var(--low-purple);
+  --color-hardPurple: var(--hard-purple);
+}
+
+/* @media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+} */
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans), Inter, sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cccfd1;
+  /* border-radius: 4px; */
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* Hide scrollbar but allow horizontal scroll */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  /* IE & Edge */
+  scrollbar-width: none;
+  /* Firefox */
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+  /* Chrome, Safari */
+}
+
+@keyframes toast-zoom {
+  0% {
+    transform: scale(0.92);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-toast-zoom {
+  animation: toast-zoom 0.25s ease-out;
+}

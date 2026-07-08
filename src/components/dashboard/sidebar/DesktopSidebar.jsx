@@ -40,6 +40,7 @@ import {
   AccountTree as SubcategoryIcon,
   Build as ServiceIcon,
   ShoppingBag as ShoppingBagIcon,
+  Business as BusinessIcon,
 } from "@mui/icons-material";
 
 import LogoutButton from "@/components/auth/LogoutButton";
@@ -240,6 +241,12 @@ export default function DesktopSidebar({ expanded, onToggle }) {
         label: "Policies",
         icon: <DescriptionIcon />,
         path: "/dashboard/policies",
+        permissions: "policies.view",
+      },
+      {
+        label: "Company Details",
+        icon: <BusinessIcon />,
+        path: "/dashboard/company-details",
         permissions: "policies.view",
       },
     ];

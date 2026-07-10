@@ -54,29 +54,9 @@ export default function Sidebar({
         path: "/dashboard",
       },
       {
-        label: "Orders",
+        label: "Service Bookings",
         icon: <ShoppingBagIcon />,
-        expandable: true,
-        children: [
-          {
-            label: "Service Bookings",
-            path: "/dashboard/orders/services",
-            icon: <ShoppingBagIcon fontSize="small" />,
-            permissions: "services.view",
-          },
-          {
-            label: "Property Token Bookings",
-            path: "/dashboard/orders/properties",
-            icon: <FolderIcon fontSize="small" />,
-            permissions: "services.view",
-          },
-          {
-            label: "Rental Agreements",
-            path: "/dashboard/orders/rent",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "services.view",
-          }
-        ],
+        path: "/dashboard/orders/services",
         permissions: "services.view",
       },
       {
@@ -183,21 +163,7 @@ export default function Sidebar({
       {
         label: "Blogs",
         icon: <DescriptionIcon />,
-        expandable: true,
-        children: [
-          {
-            label: "All Blogs",
-            path: "/dashboard/blogs",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "blogs.view",
-          },
-          {
-            label: "Categories",
-            path: "/dashboard/blogs/categories",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "categories.view",
-          }
-        ],
+        path: "/dashboard/blogs",
         permissions: "blogs.view",
       },
       {

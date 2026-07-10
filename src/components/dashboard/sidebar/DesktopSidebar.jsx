@@ -91,29 +91,9 @@ export default function DesktopSidebar({ expanded, onToggle }) {
         path: "/dashboard",
       },
       {
-        label: "Orders",
+        label: "Service Bookings",
         icon: <ShoppingBagIcon />,
-        expandable: true,
-        children: [
-          {
-            label: "Service Bookings",
-            path: "/dashboard/orders/services",
-            icon: <ShoppingBagIcon fontSize="small" />,
-            permissions: "services.view",
-          },
-          {
-            label: "Property Token Bookings",
-            path: "/dashboard/orders/properties",
-            icon: <FolderIcon fontSize="small" />,
-            permissions: "services.view",
-          },
-          {
-            label: "Rental Agreements",
-            path: "/dashboard/orders/rent",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "services.view",
-          }
-        ],
+        path: "/dashboard/orders/services",
         permissions: "services.view",
       },
       {
@@ -220,21 +200,7 @@ export default function DesktopSidebar({ expanded, onToggle }) {
       {
         label: "Blogs",
         icon: <DescriptionIcon />,
-        expandable: true,
-        children: [
-          {
-            label: "All Blogs",
-            path: "/dashboard/blogs",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "blogs.view",
-          },
-          {
-            label: "Categories",
-            path: "/dashboard/blogs/categories",
-            icon: <DescriptionIcon fontSize="small" />,
-            permissions: "categories.view",
-          }
-        ],
+        path: "/dashboard/blogs",
         permissions: "blogs.view",
       },
       {
@@ -396,7 +362,7 @@ export default function DesktopSidebar({ expanded, onToggle }) {
                     justifyContent: "flex-start",
                     cursor: "pointer",
                     width: "100%",
-                    height: expanded ? 46 : 52,
+                    height: expanded ? 42 : (item.label.includes(" ") ? 57 : 48),
                     borderRadius: 1.5,
                     position: "relative",
                     color: isSelected ? "primary.main" : "text.secondary",
@@ -460,11 +426,11 @@ export default function DesktopSidebar({ expanded, onToggle }) {
                     component="span"
                     sx={{
                       position: "absolute",
-                      bottom: "6px",
+                      bottom: "4px",
                       left: 0,
                       right: 0,
                       textAlign: "center",
-                      fontSize: "10px",
+                      fontSize: "9px",
                       fontWeight: isSelected ? 600 : 400,
                       opacity: expanded ? 0 : 1,
                       visibility: expanded ? "hidden" : "visible",
@@ -472,10 +438,18 @@ export default function DesktopSidebar({ expanded, onToggle }) {
                       transition: expanded
                         ? "opacity 0.1s ease, transform 0.1s ease, visibility 0.1s ease"
                         : "opacity 0.25s ease 0.35s, transform 0.25s ease 0.35s, visibility 0.25s ease 0.35s",
-                      whiteSpace: "nowrap"
+                      whiteSpace: "normal",
+                      lineHeight: 1.05,
+                      px: 0.5
                     }}
                   >
-                    {item.label}
+                    {item.label.includes(" ") ? (
+                      item.label.split(" ").map((word, idx) => (
+                        <span key={idx} style={{ display: "block" }}>{word}</span>
+                      ))
+                    ) : (
+                      item.label
+                    )}
                   </Box>
                 </ButtonBase>
               </Tooltip>

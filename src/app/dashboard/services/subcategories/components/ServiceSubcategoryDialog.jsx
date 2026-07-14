@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, TextField, Switch, FormControlLabel, Stack, Typography,
   FormControl, InputLabel, Select, MenuItem, OutlinedInput,
-  Chip, Box, CircularProgress
+  Chip, Box, CircularProgress, IconButton
 } from "@mui/material";
+import CloseIcon from "@mui/icons-material/Close";
+import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useServiceSubcategories } from "@/hooks/useServiceSubcategories";
 import { useServiceCategories } from "@/hooks/useServiceCategories";
 import { useCities } from "@/hooks/useCities";
+import toast from "react-hot-toast";
 
 const schema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters"),
@@ -20,7 +23,7 @@ const schema = z.object({
     .string()
     .min(2, "Slug must be at least 2 characters")
     .regex(/^[a-z0-9-]+$/, "Slug can only contain lowercase letters, numbers, and hyphens"),
-  image: z.string().url("Must be a valid URL").or(z.literal("")).optional(),
+  image: z.string().optional(),
   categories: z.array(z.string()).min(1, "Select at least one category"),
   availableCities: z.array(z.string()).default([]),
   active: z.boolean().default(true),
@@ -39,6 +42,11 @@ export default function ServiceSubcategoryDialog({ open, onClose, editingSubcate
   const { citiesQuery } = useCities();
   const citiesQueryData = citiesQuery({ page: 1, limit: 100 });
   const allCities = citiesQueryData?.data?.data?.data?.cities || [];
+
+  // Image upload states
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
 
   const {
     control, handleSubmit, reset, setValue, watch,
@@ -71,20 +79,65 @@ export default function ServiceSubcategoryDialog({ open, onClose, editingSubcate
         availableCities: (editingSubcategory.availableCities || []).map(city => city._id || city),
         active: editingSubcategory.active ?? true,
       });
+      setImagePreview(editingSubcategory.image || "");
     } else {
       reset({ name: "", slug: "", image: "", categories: [], availableCities: [], active: true });
+      setImagePreview("");
     }
+    setImageFile(null);
   }, [editingSubcategory, reset]);
 
-  const onSubmit = (values) => {
-    if (isEditing) {
-      updateServiceSubcategory.mutate({ id: editingSubcategory._id, data: values }, { onSuccess: onClose });
-    } else {
-      createServiceSubcategory.mutate(values, { onSuccess: onClose });
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
     }
   };
 
-  const isPending = createServiceSubcategory.isPending || updateServiceSubcategory.isPending;
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview("");
+    setValue("image", "", { shouldDirty: true });
+  };
+
+  const onSubmit = async (values) => {
+    let finalValues = { ...values };
+
+    if (imageFile) {
+      setIsUploading(true);
+      const toastId = toast.loading("Uploading subcategory image...");
+      try {
+        const formData = new FormData();
+        formData.append("file", imageFile);
+        formData.append("type", "service-subcategories");
+
+        const res = await fetch("/api/r2-presign-put", {
+          method: "POST",
+          body: formData,
+        });
+        if (!res.ok) throw new Error("Failed to upload image");
+        const data = await res.json();
+        finalValues.image = data.publicUrl;
+        toast.success("Image uploaded successfully", { id: toastId });
+      } catch (error) {
+        console.error(error);
+        toast.error(error.message || "Image upload failed", { id: toastId });
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    }
+
+    if (isEditing) {
+      updateServiceSubcategory.mutate({ id: editingSubcategory._id, data: finalValues }, { onSuccess: onClose });
+    } else {
+      createServiceSubcategory.mutate(finalValues, { onSuccess: onClose });
+    }
+  };
+
+  const isPending = createServiceSubcategory.isPending || updateServiceSubcategory.isPending || isUploading;
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -132,21 +185,60 @@ export default function ServiceSubcategoryDialog({ open, onClose, editingSubcate
               )}
             />
 
-            {/* Image URL */}
-            <Controller
-              name="image"
-              control={control}
-              render={({ field }) => (
-                <TextField
-                  {...field}
-                  label="Image URL (optional)"
-                  placeholder="https://example.com/image.jpg"
-                  fullWidth size="small"
-                  error={!!errors.image}
-                  helperText={errors.image?.message || "Static image URL (upload coming soon)"}
-                />
+            {/* Image Picker */}
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Subcategory Image (4:3 Aspect Ratio)</Typography>
+              <input
+                id="subcategory-image-input"
+                type="file"
+                hidden
+                accept="image/*"
+                onChange={handleImageChange}
+              />
+              {imagePreview ? (
+                <Box sx={{ position: "relative", width: "100%", aspectRatio: "4/3", borderRadius: 2, overflow: "hidden", border: "1px solid", borderColor: "divider" }}>
+                  <img
+                    src={imagePreview}
+                    alt="Subcategory Preview"
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                  <IconButton
+                    size="small"
+                    onClick={handleRemoveImage}
+                    sx={{
+                      position: "absolute",
+                      top: 8,
+                      right: 8,
+                      backgroundColor: "rgba(0,0,0,0.6)",
+                      color: "white",
+                      "&:hover": { backgroundColor: "rgba(0,0,0,0.8)" }
+                    }}
+                  >
+                    <CloseIcon fontSize="small" />
+                  </IconButton>
+                </Box>
+              ) : (
+                <label htmlFor="subcategory-image-input">
+                  <Box
+                    sx={{
+                      border: "2px dashed",
+                      borderColor: "divider",
+                      borderRadius: 2,
+                      p: 3,
+                      textAlign: "center",
+                      cursor: "pointer",
+                      backgroundColor: "action.hover",
+                      transition: "all 0.2s",
+                      "&:hover": { borderColor: "primary.main", backgroundColor: "action.selected" }
+                    }}
+                  >
+                    <CloudUploadIcon sx={{ fontSize: 32, color: "text.secondary", mb: 1 }} />
+                    <Typography variant="body2" fontWeight={500}>Click to upload subcategory image (4:3)</Typography>
+                    <Typography variant="caption" color="text.secondary">Supports JPEG, PNG, WEBP (Ratio 4:3)</Typography>
+                  </Box>
+                </label>
               )}
-            />
+            </Box>
 
             {/* Categories multi-select */}
             <Controller

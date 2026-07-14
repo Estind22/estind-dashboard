@@ -4,10 +4,11 @@ import React, { useEffect, useState } from "react";
 import {
   Drawer, Button, TextField, Switch, FormControlLabel, Stack, Typography,
   FormControl, InputLabel, Select, MenuItem, Box, IconButton,
-  Divider, Alert, FormHelperText, Chip, Tooltip, Checkbox
+  Divider, Alert, FormHelperText, Chip, Tooltip, Checkbox, Tabs, Tab
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
+import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -17,6 +18,7 @@ import { useLocalities } from "@/hooks/useLocalities";
 import CityDialog from "../../cities/components/CityDialog";
 import LocalityDialog from "../../localities/components/LocalityDialog";
 import RTEFieldGlobal from "@/components/shared/RTEFieldGlobal";
+import toast from "react-hot-toast";
 
 const projectSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters"),
@@ -49,6 +51,27 @@ const PREDEFINED_AMENITIES = [
   "Rain Water Harvesting"
 ];
 
+function CustomTabPanel(props) {
+  const { children, value, index, ...other } = props;
+
+  return (
+    <div
+      role="tabpanel"
+      hidden={value !== index}
+      id={`project-tabpanel-${index}`}
+      aria-labelledby={`project-tab-${index}`}
+      style={{ display: value === index ? "block" : "none" }}
+      {...other}
+    >
+      {value === index && (
+        <Box sx={{ py: 1 }}>
+          {children}
+        </Box>
+      )}
+    </div>
+  );
+}
+
 export default function ProjectDrawer({ open, onClose, editingProject = null }) {
   const isEditing = !!editingProject;
   const { createProject, updateProject } = useProjects();
@@ -57,7 +80,13 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
 
   const [cityDialogOpen, setCityDialogOpen] = useState(false);
   const [localityDialogOpen, setLocalityDialogOpen] = useState(false);
-  const [newImage, setNewImage] = useState("");
+
+  // Tab state
+  const [tabValue, setTabValue] = useState(0);
+
+  // Gallery items state
+  const [galleryItems, setGalleryItems] = useState([]);
+  const [isUploading, setIsUploading] = useState(false);
 
   const citiesDataQuery = citiesQuery({ page: 1, limit: 50, active: "true" });
   const citiesList = citiesDataQuery?.data?.data?.data?.cities || [];
@@ -77,7 +106,6 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
   const nameValue = watch("name");
   const cityValue = watch("city");
   const amenitiesValue = watch("amenities") || [];
-  const imagesValue = watch("images") || [];
 
   // Fetch localities dynamically based on selected city in drawer
   const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true" });
@@ -109,36 +137,93 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
         amenities: editingProject.amenities || [],
         images: editingProject.images || []
       });
+      setGalleryItems(
+        (editingProject.images || []).map((url, idx) => ({
+          id: `existing-${idx}-${Date.now()}`,
+          url,
+          file: null,
+          preview: url,
+          isNew: false
+        }))
+      );
     } else {
       reset({
         name: "", slug: "", developer: "", city: "", locality: "",
         constructionStatus: "Ready to Move", active: true, description: "",
         amenities: [], images: []
       });
+      setGalleryItems([]);
     }
+    setTabValue(0);
   }, [editingProject, reset]);
 
-  const handleAddImage = () => {
-    const trimmed = newImage.trim();
-    if (trimmed && !imagesValue.includes(trimmed)) {
-      setValue("images", [...imagesValue, trimmed], { shouldDirty: true });
-      setNewImage("");
+  const handleAddGalleryImages = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length > 0) {
+      const newItems = files.map((file) => ({
+        id: `new-${Date.now()}-${Math.random()}`,
+        url: "",
+        file,
+        preview: URL.createObjectURL(file),
+        isNew: true
+      }));
+      setGalleryItems((prev) => [...prev, ...newItems]);
     }
   };
 
-  const handleRemoveImage = (url) => {
-    setValue("images", imagesValue.filter((i) => i !== url), { shouldDirty: true });
+  const handleRemoveGalleryItem = (id) => {
+    setGalleryItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   const onSubmit = async (values) => {
-    if (isEditing) {
-      updateProject.mutate({ id: editingProject._id, data: values }, { onSuccess: onClose });
+    let finalValues = { ...values };
+
+    const newFilesToUpload = galleryItems.filter((item) => item.isNew && item.file);
+
+    if (newFilesToUpload.length > 0 || galleryItems.length !== (editingProject?.images?.length || 0)) {
+      setIsUploading(true);
+      const toastId = toast.loading("Uploading new gallery images...");
+      try {
+        const uploadedUrls = [];
+        for (const item of galleryItems) {
+          if (item.isNew && item.file) {
+            const formData = new FormData();
+            formData.append("file", item.file);
+            formData.append("type", "projects");
+
+            const res = await fetch("/api/r2-presign-put", {
+              method: "POST",
+              body: formData,
+            });
+            if (!res.ok) throw new Error(`Failed to upload ${item.file.name}`);
+            const data = await res.json();
+            uploadedUrls.push(data.publicUrl);
+          } else {
+            uploadedUrls.push(item.url);
+          }
+        }
+        finalValues.images = uploadedUrls;
+        toast.success("Images uploaded successfully", { id: toastId });
+      } catch (error) {
+        console.error(error);
+        toast.error(error.message || "Images upload failed", { id: toastId });
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
     } else {
-      createProject.mutate(values, { onSuccess: onClose });
+      finalValues.images = galleryItems.map((i) => i.url);
+    }
+
+    if (isEditing) {
+      updateProject.mutate({ id: editingProject._id, data: finalValues }, { onSuccess: onClose });
+    } else {
+      createProject.mutate(finalValues, { onSuccess: onClose });
     }
   };
 
-  const isPending = createProject.isPending || updateProject.isPending;
+  const isPending = createProject.isPending || updateProject.isPending || isUploading;
 
   const apiErrorMsg =
     createProject.error?.response?.data?.message ||
@@ -174,6 +259,15 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
         </Stack>
       </Box>
 
+      {/* TABS SELECTOR */}
+      <Box sx={{ borderBottom: 1, borderColor: "divider", px: 3 }}>
+        <Tabs value={tabValue} onChange={(e, val) => setTabValue(val)} aria-label="project details tabs">
+          <Tab label="Basic Details" />
+          <Tab label="Images Gallery" />
+          <Tab label="Brief Details" />
+        </Tabs>
+      </Box>
+
       {/* SCROLLABLE FORM BODY */}
       <Box sx={{ p: 3, flex: 1, overflowY: "auto" }}>
         <form id="project-drawer-form" onSubmit={handleSubmit(onSubmit)}>
@@ -186,199 +280,299 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
             </Alert>
           )}
 
-          <Stack spacing={3}>
-
-            {/* Row 1: City & Locality */}
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <Controller
-                name="city"
-                control={control}
-                render={({ field }) => (
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
-                    <FormControl size="small" fullWidth error={!!errors.city}>
-                      <InputLabel>City</InputLabel>
-                      <Select {...field} label="City" disabled={isPending} onChange={(e) => {
-                        field.onChange(e.target.value);
-                        setValue("locality", "");
-                      }}>
-                        <MenuItem value="" disabled>Select City</MenuItem>
-                        {citiesList.map((c) => (
-                          <MenuItem key={c._id} value={c._id}>{c.name}</MenuItem>
-                        ))}
-                      </Select>
-                      {errors.city && <FormHelperText>{errors.city.message}</FormHelperText>}
-                    </FormControl>
-                    <Tooltip title="Quick Add City" arrow>
-                      <IconButton
-                        color="primary"
-                        onClick={() => setCityDialogOpen(true)}
-                        disabled={isPending}
-                        sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
-                      >
-                        <AddIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                )}
-              />
-
-              <Controller
-                name="locality"
-                control={control}
-                render={({ field }) => (
-                  <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
-                    <FormControl size="small" fullWidth error={!!errors.locality} disabled={!cityValue || isPending}>
-                      <InputLabel>Locality</InputLabel>
-                      <Select {...field} label="Locality">
-                        <MenuItem value="" disabled>Select Locality</MenuItem>
-                        {localitiesList.map((loc) => (
-                          <MenuItem key={loc._id} value={loc._id}>{loc.name}</MenuItem>
-                        ))}
-                      </Select>
-                      {errors.locality && <FormHelperText>{errors.locality.message}</FormHelperText>}
-                    </FormControl>
-                    <Tooltip title="Quick Add Locality" arrow>
-                      <IconButton
-                        color="primary"
-                        onClick={() => setLocalityDialogOpen(true)}
-                        disabled={!cityValue || isPending}
-                        sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
-                      >
-                        <AddIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Stack>
-                )}
-              />
-            </Stack>
-
-            {/* Row 2: Name & Developer */}
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <Controller
-                name="name"
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    label="Project Name"
-                    placeholder="e.g. Godrej Woods"
-                    size="small"
-                    fullWidth
-                    error={!!errors.name}
-                    helperText={errors.name?.message}
-                    disabled={isPending}
-                  />
-                )}
-              />
-
-              <Controller
-                name="developer"
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    label="Developer Name"
-                    placeholder="e.g. Godrej Properties"
-                    size="small"
-                    fullWidth
-                    disabled={isPending}
-                  />
-                )}
-              />
-            </Stack>
-
-            {/* Row 3: Slug & Construction Status */}
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-              <Controller
-                name="slug"
-                control={control}
-                render={({ field }) => (
-                  <TextField
-                    {...field}
-                    label="Slug URL"
-                    size="small"
-                    fullWidth
-                    error={!!errors.slug}
-                    helperText={errors.slug?.message}
-                    disabled={true}
-                  />
-                )}
-              />
-
-              <Controller
-                name="constructionStatus"
-                control={control}
-                render={({ field }) => (
-                  <FormControl size="small" fullWidth disabled={isPending}>
-                    <InputLabel>Construction Status</InputLabel>
-                    <Select {...field} label="Construction Status">
-                      <MenuItem value="Ready to Move">Ready to Move</MenuItem>
-                      <MenuItem value="Under Construction">Under Construction</MenuItem>
-                    </Select>
-                  </FormControl>
-                )}
-              />
-            </Stack>
-
-            {/* Amenities Checkboxes */}
-            <Stack spacing={1}>
-              <Typography variant="body2" fontWeight="bold">Amenities</Typography>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
-                {PREDEFINED_AMENITIES.map((amenity) => {
-                  const isChecked = amenitiesValue.includes(amenity);
-                  return (
-                    <FormControlLabel
-                      key={amenity}
-                      control={
-                        <Checkbox
-                          checked={isChecked}
-                          onChange={(e) => {
-                            if (e.target.checked) {
-                              setValue("amenities", [...amenitiesValue, amenity], { shouldDirty: true });
-                            } else {
-                              setValue("amenities", amenitiesValue.filter((a) => a !== amenity), { shouldDirty: true });
-                            }
-                          }}
+          {/* TAB 1: BASIC DETAILS */}
+          <CustomTabPanel value={tabValue} index={0}>
+            <Stack spacing={3}>
+              {/* Row 1: City & Locality */}
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <Controller
+                  name="city"
+                  control={control}
+                  render={({ field }) => (
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
+                      <FormControl size="small" fullWidth error={!!errors.city}>
+                        <InputLabel>City</InputLabel>
+                        <Select {...field} label="City" disabled={isPending} onChange={(e) => {
+                          field.onChange(e.target.value);
+                          setValue("locality", "");
+                        }}>
+                          <MenuItem value="" disabled>Select City</MenuItem>
+                          {citiesList.map((c) => (
+                            <MenuItem key={c._id} value={c._id}>{c.name}</MenuItem>
+                          ))}
+                        </Select>
+                        {errors.city && <FormHelperText>{errors.city.message}</FormHelperText>}
+                      </FormControl>
+                      <Tooltip title="Quick Add City" arrow>
+                        <IconButton
+                          color="primary"
+                          onClick={() => setCityDialogOpen(true)}
                           disabled={isPending}
-                          size="small"
-                        />
-                      }
-                      label={<Typography variant="body2">{amenity}</Typography>}
-                    />
-                  );
-                })}
-              </div>
-            </Stack>
-
-            {/* Image URLs builder */}
-            <Stack spacing={1}>
-              <Typography variant="body2" fontWeight="bold">Project Images</Typography>
-              <Stack direction="row" spacing={1}>
-                <TextField
-                  label="Image URL link"
-                  value={newImage}
-                  onChange={(e) => setNewImage(e.target.value)}
-                  size="small"
-                  fullWidth
-                  disabled={isPending}
+                          sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  )}
                 />
-                <Button variant="outlined" onClick={handleAddImage} disabled={isPending}>
-                  <AddIcon />
-                </Button>
-              </Stack>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
-                {imagesValue.map((img) => (
-                  <Chip
-                    key={img}
-                    label={img.length > 25 ? `${img.substring(0, 25)}...` : img}
-                    onDelete={() => handleRemoveImage(img)}
-                    size="small"
-                  />
-                ))}
-              </Stack>
-            </Stack>
 
-            {/* Description (RTE) */}
+                <Controller
+                  name="locality"
+                  control={control}
+                  render={({ field }) => (
+                    <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
+                      <FormControl size="small" fullWidth error={!!errors.locality} disabled={!cityValue || isPending}>
+                        <InputLabel>Locality</InputLabel>
+                        <Select {...field} label="Locality">
+                          <MenuItem value="" disabled>Select Locality</MenuItem>
+                          {localitiesList.map((loc) => (
+                            <MenuItem key={loc._id} value={loc._id}>{loc.name}</MenuItem>
+                          ))}
+                        </Select>
+                        {errors.locality && <FormHelperText>{errors.locality.message}</FormHelperText>}
+                      </FormControl>
+                      <Tooltip title="Quick Add Locality" arrow>
+                        <IconButton
+                          color="primary"
+                          onClick={() => setLocalityDialogOpen(true)}
+                          disabled={!cityValue || isPending}
+                          sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Stack>
+                  )}
+                />
+              </Stack>
+
+              {/* Row 2: Name & Developer */}
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <Controller
+                  name="name"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Project Name"
+                      placeholder="e.g. Godrej Woods"
+                      size="small"
+                      fullWidth
+                      error={!!errors.name}
+                      helperText={errors.name?.message}
+                      disabled={isPending}
+                    />
+                  )}
+                />
+
+                <Controller
+                  name="developer"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Developer Name"
+                      placeholder="e.g. Godrej Properties"
+                      size="small"
+                      fullWidth
+                      disabled={isPending}
+                    />
+                  )}
+                />
+              </Stack>
+
+              {/* Row 3: Slug & Construction Status */}
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <Controller
+                  name="slug"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      label="Slug URL"
+                      size="small"
+                      fullWidth
+                      error={!!errors.slug}
+                      helperText={errors.slug?.message}
+                      disabled={true}
+                    />
+                  )}
+                />
+
+                <Controller
+                  name="constructionStatus"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl size="small" fullWidth disabled={isPending}>
+                      <InputLabel>Construction Status</InputLabel>
+                      <Select {...field} label="Construction Status">
+                        <MenuItem value="Ready to Move">Ready to Move</MenuItem>
+                        <MenuItem value="Under Construction">Under Construction</MenuItem>
+                      </Select>
+                    </FormControl>
+                  )}
+                />
+              </Stack>
+
+              {/* Amenities Checkboxes */}
+              <Stack spacing={1}>
+                <Typography variant="body2" fontWeight="bold">Amenities</Typography>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
+                  {PREDEFINED_AMENITIES.map((amenity) => {
+                    const isChecked = amenitiesValue.includes(amenity);
+                    return (
+                      <FormControlLabel
+                        key={amenity}
+                        control={
+                          <Checkbox
+                            checked={isChecked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setValue("amenities", [...amenitiesValue, amenity], { shouldDirty: true });
+                              } else {
+                                setValue("amenities", amenitiesValue.filter((a) => a !== amenity), { shouldDirty: true });
+                              }
+                            }}
+                            disabled={isPending}
+                            size="small"
+                          />
+                        }
+                        label={<Typography variant="body2">{amenity}</Typography>}
+                      />
+                    );
+                  })}
+                </div>
+              </Stack>
+
+              {/* Active Visibility */}
+              <Controller
+                name="active"
+                control={control}
+                render={({ field }) => (
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                        disabled={isPending}
+                      />
+                    }
+                    label={
+                      <Box>
+                        <Typography variant="body2" fontWeight="bold">Active Visibility</Typography>
+                        <Typography variant="caption" color="text.secondary">Visible in customer results</Typography>
+                      </Box>
+                    }
+                  />
+                )}
+              />
+            </Stack>
+          </CustomTabPanel>
+
+          {/* TAB 2: IMAGES GALLERY */}
+          <CustomTabPanel value={tabValue} index={1}>
+            <Box>
+              <input
+                id="gallery-image-input"
+                type="file"
+                multiple
+                hidden
+                accept="image/*"
+                onChange={handleAddGalleryImages}
+                disabled={isPending}
+              />
+              <label htmlFor="gallery-image-input">
+                <Box
+                  sx={{
+                    border: "2px dashed",
+                    borderColor: "divider",
+                    borderRadius: 2,
+                    p: 4,
+                    textAlign: "center",
+                    cursor: "pointer",
+                    backgroundColor: "action.hover",
+                    transition: "all 0.2s",
+                    "&:hover": { borderColor: "primary.main", backgroundColor: "action.selected" },
+                    mb: 3
+                  }}
+                >
+                  <CloudUploadIcon sx={{ fontSize: 40, color: "text.secondary", mb: 1 }} />
+                  <Typography variant="body1" fontWeight={500}>Click to select images</Typography>
+                  <Typography variant="caption" color="text.secondary">Supports JPEG, PNG, WEBP (Multiple allowed)</Typography>
+                </Box>
+              </label>
+
+              {galleryItems.length > 0 ? (
+                <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 2 }}>
+                  {galleryItems.map((item) => (
+                    <Box
+                      key={item.id}
+                      sx={{
+                        position: "relative",
+                        pt: "100%",
+                        borderRadius: 2,
+                        overflow: "hidden",
+                        border: "1px solid",
+                        borderColor: "divider",
+                        backgroundColor: "background.default"
+                      }}
+                    >
+                      <img
+                        src={item.preview}
+                        alt="Preview"
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover"
+                        }}
+                      />
+                      {item.isNew && (
+                        <Chip
+                          label="New"
+                          color="primary"
+                          size="small"
+                          sx={{
+                            position: "absolute",
+                            top: 4,
+                            left: 4,
+                            height: 16,
+                            fontSize: "0.65rem"
+                          }}
+                        />
+                      )}
+                      <IconButton
+                        size="small"
+                        onClick={() => handleRemoveGalleryItem(item.id)}
+                        disabled={isPending}
+                        sx={{
+                          position: "absolute",
+                          top: 4,
+                          right: 4,
+                          backgroundColor: "rgba(0,0,0,0.6)",
+                          color: "white",
+                          p: 0.5,
+                          "&:hover": { backgroundColor: "rgba(0,0,0,0.8)" }
+                        }}
+                      >
+                        <CloseIcon sx={{ fontSize: 14 }} />
+                      </IconButton>
+                    </Box>
+                  ))}
+                </Box>
+              ) : (
+                <Box sx={{ textAlign: "center", py: 4, color: "text.secondary" }}>
+                  <Typography variant="body2">No images uploaded yet.</Typography>
+                </Box>
+              )}
+            </Box>
+          </CustomTabPanel>
+
+          {/* TAB 3: BRIEF DETAILS */}
+          <CustomTabPanel value={tabValue} index={2}>
             <Box>
               <Typography variant="body2" fontWeight="bold" sx={{ mb: 1 }}>
                 Description details
@@ -395,31 +589,7 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
                 )}
               />
             </Box>
-
-            {/* Active Visibility */}
-            <Controller
-              name="active"
-              control={control}
-              render={({ field }) => (
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={field.value}
-                      onChange={(e) => field.onChange(e.target.checked)}
-                      disabled={isPending}
-                    />
-                  }
-                  label={
-                    <Box>
-                      <Typography variant="body2" fontWeight="bold">Active Visibility</Typography>
-                      <Typography variant="caption" color="text.secondary">Visible in customer results</Typography>
-                    </Box>
-                  }
-                />
-              )}
-            />
-
-          </Stack>
+          </CustomTabPanel>
         </form>
       </Box>
 
@@ -440,7 +610,6 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
             variant="contained"
             fullWidth
             disabled={isPending}
-            sx={{ bgcolor: "black", "&:hover": { bgcolor: "zinc-900" } }}
             loading={isPending}
             loadingPosition="start"
           >

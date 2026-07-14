@@ -16,6 +16,8 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import CloseIcon from "@mui/icons-material/Close";
+import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import toast from "react-hot-toast";
 
 import RTEFieldGlobal from "@/components/shared/RTEFieldGlobal";
@@ -25,6 +27,7 @@ const blogValidationSchema = z.object({
   slug: z.string().min(3, "Slug must be at least 3 characters long")
     .regex(/^[a-z0-9-]+$/, "Slug must only contain lowercase letters, numbers, and hyphens"),
   excerpt: z.string().optional().default(""),
+  image: z.string().optional(),
   author: z.string().min(2, "Author name is required").default("Admin"),
   content: z.string().min(10, "Content must be at least 10 characters long"),
   status: z.enum(["draft", "published"]).default("draft"),
@@ -55,12 +58,18 @@ export default function BlogFormWizard({
   const [activeStep, setActiveStep] = useState(1);
   const [backendError, setBackendError] = useState(null);
 
+  // Image upload states
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+
   const { register, handleSubmit, setValue, watch, trigger, control, formState: { errors } } = useForm({
     resolver: zodResolver(blogValidationSchema),
     defaultValues: {
       title: "",
       slug: "",
       excerpt: "",
+      image: "",
       author: "Admin",
       content: "",
       status: "draft",
@@ -85,6 +94,7 @@ export default function BlogFormWizard({
       setValue("title", initialData.title || "");
       setValue("slug", initialData.slug || "");
       setValue("excerpt", initialData.excerpt || "");
+      setValue("image", initialData.image || "");
       setValue("author", initialData.author || "Admin");
       setValue("content", initialData.content || "");
       setValue("status", initialData.status || "draft");
@@ -95,6 +105,7 @@ export default function BlogFormWizard({
       setValue("metaDescription", initialData.seo?.metaDescription || "");
       setValue("metaKeywords", Array.isArray(initialData.seo?.metaKeywords) ? initialData.seo.metaKeywords.join(", ") : "");
       setValue("canonicalUrl", initialData.seo?.canonicalUrl || "");
+      setImagePreview(initialData.image || "");
     }
   }, [initialData, setValue]);
 
@@ -115,6 +126,20 @@ export default function BlogFormWizard({
       setValue("slug", generatedSlug, { shouldValidate: true });
     }
   }, [watchedTitle, setValue, isEdit]);
+
+  const handleImageChange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      setImagePreview(URL.createObjectURL(file));
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImageFile(null);
+    setImagePreview("");
+    setValue("image", "", { shouldDirty: true });
+  };
 
   const handleNextStep = async () => {
     let fieldsToValidate = [];
@@ -137,10 +162,39 @@ export default function BlogFormWizard({
   };
 
   const processFormSubmit = async (formData, publishMode = false) => {
+    let finalImage = formData.image || "";
+
+    if (imageFile) {
+      setIsUploading(true);
+      const toastId = toast.loading("Uploading blog cover image...");
+      try {
+        const uploadData = new FormData();
+        uploadData.append("file", imageFile);
+        uploadData.append("type", "blogs");
+
+        const res = await fetch("/api/r2-presign-put", {
+          method: "POST",
+          body: uploadData,
+        });
+        if (!res.ok) throw new Error("Failed to upload cover image");
+        const resJson = await res.json();
+        finalImage = resJson.publicUrl;
+        toast.success("Image uploaded successfully", { id: toastId });
+      } catch (error) {
+        console.error(error);
+        toast.error(error.message || "Cover image upload failed", { id: toastId });
+        setIsUploading(false);
+        return;
+      } finally {
+        setIsUploading(false);
+      }
+    }
+
     // Structure payload according to Blog Model Schema
     const payload = {
       title: formData.title,
       slug: formData.slug,
+      image: finalImage,
       excerpt: formData.excerpt,
       author: formData.author,
       content: formData.content,
@@ -177,7 +231,7 @@ export default function BlogFormWizard({
     processFormSubmit(data, true);
   });
 
-  const isSaving = submitMutation.isPending;
+  const isSaving = submitMutation.isPending || isUploading;
 
   return (
     <div className="flex flex-col md:flex-row gap-6 w-full mt-4">
@@ -212,11 +266,11 @@ export default function BlogFormWizard({
                   }}
                   className={`flex gap-3 items-start cursor-pointer transition-colors p-2 rounded-lg ${isActive ? "bg-primary/5 border border-primary/20" : "hover:bg-gray-50"}`}
                 >
-                  <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold text-sm ${isActive ? "bg-primary text-white" : isCompleted ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-400"}`}>
+                  <div className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold text-sm ${isActive ? "bg-foreground text-card" : isCompleted ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-400"}`}>
                     {isCompleted ? <CheckCircleIcon sx={{ fontSize: 18 }} /> : step.id}
                   </div>
                   <div>
-                    <Typography variant="body2" fontWeight={isActive ? "bold" : "medium"} className={isActive ? "text-primary" : "text-gray-700"}>
+                    <Typography variant="body2" fontWeight={isActive ? "bold" : "medium"} className={isActive ? "text-bg" : "text-bg"}>
                       {step.label}
                     </Typography>
                     <p className="text-[11px] text-gray-400 leading-tight">{step.desc}</p>
@@ -245,6 +299,7 @@ export default function BlogFormWizard({
                     size="small"
                     error={Boolean(errors.title)}
                     helperText={errors.title?.message}
+                    disabled={isSaving}
                     {...register("title")}
                   />
                 </FormControl>
@@ -256,6 +311,7 @@ export default function BlogFormWizard({
                     size="small"
                     error={Boolean(errors.slug)}
                     helperText={errors.slug?.message}
+                    disabled={isSaving}
                     {...register("slug", {
                       onChange: (e) => {
                         e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-");
@@ -273,6 +329,7 @@ export default function BlogFormWizard({
                     size="small"
                     error={Boolean(errors.author)}
                     helperText={errors.author?.message}
+                    disabled={isSaving}
                     {...register("author")}
                   />
                 </FormControl>
@@ -284,6 +341,7 @@ export default function BlogFormWizard({
                         checked={watchedFeatured}
                         onChange={(e) => setValue("featured", e.target.checked)}
                         color="primary"
+                        disabled={isSaving}
                       />
                     }
                     label={<span style={{ fontSize: "14px", fontWeight: 600 }}>Featured Post</span>}
@@ -295,6 +353,7 @@ export default function BlogFormWizard({
                         checked={watchedActive}
                         onChange={(e) => setValue("active", e.target.checked)}
                         color="primary"
+                        disabled={isSaving}
                       />
                     }
                     label={<span style={{ fontSize: "14px", fontWeight: 600 }}>Active Status</span>}
@@ -309,18 +368,66 @@ export default function BlogFormWizard({
                   multiline
                   rows={3}
                   size="small"
+                  disabled={isSaving}
                   {...register("excerpt")}
                 />
               </FormControl>
 
-              {/* Static Image Placeholder Info Box */}
-              <Box sx={{ p: 2, bgcolor: "#f8fafc", border: "1px dashed #cbd5e1", borderRadius: 2 }}>
-                <Typography variant="subtitle2" fontWeight="bold" color="text.secondary">
-                  Featured Image (Statics Mode)
-                </Typography>
-                <p className="text-xs text-gray-400 mt-1">
-                  Image uploading is bypassed currently. The blog will render with a premium static cover thumbnail.
-                </p>
+              {/* Image Picker */}
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Featured cover image (16:9 Aspect Ratio)</Typography>
+                <input
+                  id="blog-image-input"
+                  type="file"
+                  hidden
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  disabled={isSaving}
+                />
+                {imagePreview ? (
+                  <Box sx={{ position: "relative", width: "100%", aspectRatio: "16/9", borderRadius: 2, overflow: "hidden", border: "1px solid", borderColor: "divider" }}>
+                    <img
+                      src={imagePreview}
+                      alt="Blog Featured Preview"
+                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    />
+                    <IconButton
+                      size="small"
+                      onClick={handleRemoveImage}
+                      disabled={isSaving}
+                      sx={{
+                        position: "absolute",
+                        top: 8,
+                        right: 8,
+                        backgroundColor: "rgba(0,0,0,0.6)",
+                        color: "white",
+                        "&:hover": { backgroundColor: "rgba(0,0,0,0.8)" }
+                      }}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  </Box>
+                ) : (
+                  <label htmlFor="blog-image-input">
+                    <Box
+                      sx={{
+                        border: "2px dashed",
+                        borderColor: "divider",
+                        borderRadius: 2,
+                        p: 3,
+                        textAlign: "center",
+                        cursor: "pointer",
+                        backgroundColor: "action.hover",
+                        transition: "all 0.2s",
+                        "&:hover": { borderColor: "primary.main", backgroundColor: "action.selected" }
+                      }}
+                    >
+                      <CloudUploadIcon sx={{ fontSize: 32, color: "text.secondary", mb: 1 }} />
+                      <Typography variant="body2" fontWeight={500}>Click to upload cover image (16:9)</Typography>
+                      <Typography variant="caption" color="text.secondary">Supports JPEG, PNG, WEBP (Ratio 16:9)</Typography>
+                    </Box>
+                  </label>
+                )}
               </Box>
             </div>
           )}
@@ -361,6 +468,7 @@ export default function BlogFormWizard({
                     startIcon={<AddIcon />}
                     onClick={() => appendFaq({ question: "", answer: "" })}
                     sx={{ textTransform: "none" }}
+                    disabled={isSaving}
                   >
                     Add FAQ
                   </Button>
@@ -381,6 +489,7 @@ export default function BlogFormWizard({
                             fullWidth
                             {...register(`faqs.${idx}.question`)}
                             error={Boolean(errors.faqs?.[idx]?.question)}
+                            disabled={isSaving}
                           />
                           <TextField
                             label={`Answer #${idx + 1}`}
@@ -389,9 +498,10 @@ export default function BlogFormWizard({
                             fullWidth
                             {...register(`faqs.${idx}.answer`)}
                             error={Boolean(errors.faqs?.[idx]?.answer)}
+                            disabled={isSaving}
                           />
                         </div>
-                        <IconButton color="error" size="small" onClick={() => removeFaq(idx)} sx={{ mt: 0.5 }}>
+                        <IconButton color="error" size="small" onClick={() => removeFaq(idx)} sx={{ mt: 0.5 }} disabled={isSaving}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </div>
@@ -411,6 +521,7 @@ export default function BlogFormWizard({
                       label="Meta Title"
                       placeholder="Title for search engines"
                       size="small"
+                      disabled={isSaving}
                       {...register("metaTitle")}
                     />
                   </FormControl>
@@ -420,6 +531,7 @@ export default function BlogFormWizard({
                       label="Canonical URL"
                       placeholder="e.g. https://ecovillage.com/blog/slug"
                       size="small"
+                      disabled={isSaving}
                       {...register("canonicalUrl")}
                     />
                   </FormControl>
@@ -431,6 +543,7 @@ export default function BlogFormWizard({
                       label="Meta Keywords (Comma Separated)"
                       placeholder="e.g. eco, village, lifestyle, green"
                       size="small"
+                      disabled={isSaving}
                       {...register("metaKeywords")}
                     />
                   </FormControl>
@@ -442,6 +555,7 @@ export default function BlogFormWizard({
                       multiline
                       rows={2}
                       size="small"
+                      disabled={isSaving}
                       {...register("metaDescription")}
                     />
                   </FormControl>

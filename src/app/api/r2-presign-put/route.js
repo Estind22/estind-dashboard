@@ -15,28 +15,17 @@ export async function POST(req) {
     try {
         const formData = await req.formData();
         const file = formData.get("file");
-        const companyId = formData.get("companyId");
         const existingKey = formData.get("key");
 
-        if (!file || !companyId) {
-            return Response.json({ error: "Missing fields" }, { status: 400 });
+        if (!file) {
+            return Response.json({ error: "Missing file field" }, { status: 400 });
         }
 
         const buffer = Buffer.from(await file.arrayBuffer());
         const safeName = file.name.replace(/\s+/g, "_");
         const type = formData.get("type") || "assets";
 
-        let key;
-        // if (existingKey) {
-        //     key = existingKey;
-        // } else 
-            console.log("type: ",type)
-            if(type == "itineraries"){
-            key = `${companyId}/${type}/${new Date().getFullYear()}/${safeName}`;
-        } else{
-            key = `${companyId}/${type}/${new Date().getFullYear()}/${uuidv4()}-${safeName}`;
-        }
-        // const key = `${companyId}/assets/${new Date().getFullYear()}/${uuidv4()}-${safeName}`;
+        const key = `${type}/${new Date().getFullYear()}/${uuidv4()}-${safeName}`;
 
         await s3.send(new PutObjectCommand({
             Bucket: process.env.CLOUDFLARE_R2_BUCKET,

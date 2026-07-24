@@ -51,6 +51,12 @@ const propertySchema = z.object({
   description: z.string().default(""),
   amenities: z.array(z.string()).default([]),
   images: z.array(z.string()).default([]),
+  status: z.enum(["Pending", "Approved", "Rejected"]).default("Approved"),
+  postedBy: z.enum(["Admin", "User"]).default("Admin"),
+  ownerDetails: z.object({
+    name: z.string().optional().default(""),
+    phone: z.string().optional().default(""),
+  }).optional(),
 });
 
 const RESIDENTIAL_TYPES = ["Builder Floor", "Apartment", "PG", "Independent House", "Villa", "Penthouse", "Plot"];
@@ -128,7 +134,9 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
       bhk: null, bathrooms: null, floor: null, furnishingStatus: "",
       areaValue: 0, areaUnit: "Sq-Ft", facing: "", parking: 0,
       bookingStatus: "Available", active: true, description: "",
-      amenities: [], images: []
+      amenities: [], images: [],
+      status: "Approved", postedBy: "Admin",
+      ownerDetails: { name: "", phone: "" }
     },
   });
 
@@ -138,6 +146,8 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
   const listingTypeValue = watch("listingType");
   const propertyTypeValue = watch("propertyType");
   const amenitiesValue = watch("amenities") || [];
+  const postedByValue = watch("postedBy");
+  const ownerDetailsValue = watch("ownerDetails");
 
   // Fetch localities dynamically based on selected city in drawer
   const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true" });
@@ -195,7 +205,10 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
         active: editingProperty.active ?? true,
         description: editingProperty.description || "",
         amenities: editingProperty.amenities || [],
-        images: editingProperty.images || []
+        images: editingProperty.images || [],
+        status: editingProperty.status || "Approved",
+        postedBy: editingProperty.postedBy || "Admin",
+        ownerDetails: editingProperty.ownerDetails || { name: "", phone: "" }
       });
       setGalleryItems(
         (editingProperty.images || []).map((url, idx) => ({
@@ -805,6 +818,40 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                     );
                   })}
                 </div>
+              </Stack>
+
+              {/* Approval & Submission Details */}
+              <Divider sx={{ my: 2 }} />
+              <Typography variant="subtitle2" fontWeight="bold">Approval & Submission Details</Typography>
+
+              {postedByValue === "User" && (
+                <Alert severity="info">
+                  <strong>User Submission:</strong> Submitted by {ownerDetailsValue?.name || "Customer"} (Phone: {ownerDetailsValue?.phone || "N/A"})
+                </Alert>
+              )}
+
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                <Controller
+                  name="status"
+                  control={control}
+                  render={({ field }) => (
+                    <FormControl size="small" fullWidth disabled={isPending}>
+                      <InputLabel>Approval Status</InputLabel>
+                      <Select {...field} label="Approval Status" onChange={(e) => {
+                        field.onChange(e.target.value);
+                        if (e.target.value === "Approved") {
+                          setValue("active", true);
+                        } else {
+                          setValue("active", false);
+                        }
+                      }}>
+                        <MenuItem value="Pending">Pending</MenuItem>
+                        <MenuItem value="Approved">Approved</MenuItem>
+                        <MenuItem value="Rejected">Rejected</MenuItem>
+                      </Select>
+                    </FormControl>
+                  )}
+                />
               </Stack>
 
               {/* Visibility Status Switch */}

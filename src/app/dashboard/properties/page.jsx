@@ -54,6 +54,7 @@ function PropertiesPageContent() {
   const listingTypeFilter = searchParams.get("listingType") || "";
   const sectorTypeFilter = searchParams.get("sectorType") || "";
   const activeFilter = searchParams.get("active") || "";
+  const statusFilter = searchParams.get("status") || "";
 
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [deletingItem, setDeletingItem] = useState(null);
@@ -73,7 +74,8 @@ function PropertiesPageContent() {
     locality: localityFilter,
     listingType: listingTypeFilter,
     sectorType: sectorTypeFilter,
-    active: activeFilter
+    active: activeFilter,
+    status: statusFilter
   });
 
   const responseData = response?.data?.data || {};
@@ -285,16 +287,31 @@ function PropertiesPageContent() {
             </FormControl>
 
             {/* Status */}
-            <FormControl variant="outlined" size="small" sx={{ minWidth: 110, "& .MuiOutlinedInput-root": { borderRadius: "7px" } }}>
-              <InputLabel>Status</InputLabel>
+            <FormControl variant="outlined" size="small" sx={{ minWidth: 120, "& .MuiOutlinedInput-root": { borderRadius: "7px" } }}>
+              <InputLabel>Active Status</InputLabel>
               <Select
-                label="Status"
+                label="Active Status"
                 value={activeFilter}
                 onChange={(e) => updateParams({ active: e.target.value, page: 1 })}
               >
                 <MenuItem value="">All</MenuItem>
                 <MenuItem value="true">Active</MenuItem>
                 <MenuItem value="false">Inactive</MenuItem>
+              </Select>
+            </FormControl>
+
+            {/* Approval Status */}
+            <FormControl variant="outlined" size="small" sx={{ minWidth: 140, "& .MuiOutlinedInput-root": { borderRadius: "7px" } }}>
+              <InputLabel>Approval Status</InputLabel>
+              <Select
+                label="Approval Status"
+                value={statusFilter}
+                onChange={(e) => updateParams({ status: e.target.value, page: 1 })}
+              >
+                <MenuItem value="">All Statuses</MenuItem>
+                <MenuItem value="Pending">Pending</MenuItem>
+                <MenuItem value="Approved">Approved</MenuItem>
+                <MenuItem value="Rejected">Rejected</MenuItem>
               </Select>
             </FormControl>
 

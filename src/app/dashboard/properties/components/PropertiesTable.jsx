@@ -33,22 +33,21 @@ export default function PropertiesTable({
               <TableCell>Property Title</TableCell>
               <TableCell>Location</TableCell>
               <TableCell>Listing Type</TableCell>
-              <TableCell>Sector</TableCell>
-              <TableCell>Property Type</TableCell>
               <TableCell>Price / Rent</TableCell>
-              <TableCell>Booking Status</TableCell>
+              <TableCell>Posted By</TableCell>
+              <TableCell>Approval</TableCell>
               <TableCell>Active</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
 
           {dataLoading ? (
-            <TableSkeleton2 rows={5} columns={columnsCount + 1} />
+            <TableSkeleton2 rows={5} columns={9} />
           ) : (
             <TableBody>
               {properties.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={columnsCount + 1} align="center" sx={{ py: 8, color: "text.secondary" }}>
+                  <TableCell colSpan={9} align="center" sx={{ py: 8, color: "text.secondary" }}>
                     No properties found.
                   </TableCell>
                 </TableRow>
@@ -59,7 +58,10 @@ export default function PropertiesTable({
                       {(page - 1) * limit + index + 1}
                     </TableCell>
                     
-                    <TableCell sx={{ fontWeight: 600 }}>{property.title}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      <div>{property.title}</div>
+                      <div className="text-xs text-gray-500 font-normal mt-0.5">{property.propertyType} • {property.sectorType}</div>
+                    </TableCell>
                     
                     <TableCell>
                       {property.locality?.name || "-"}, {property.city?.name || "-"}
@@ -76,9 +78,6 @@ export default function PropertiesTable({
                         }}
                       />
                     </TableCell>
-
-                    <TableCell>{property.sectorType}</TableCell>
-                    <TableCell>{property.propertyType}</TableCell>
                     
                     <TableCell sx={{ fontWeight: 700 }}>
                       {property.listingType === "Rent"
@@ -88,11 +87,35 @@ export default function PropertiesTable({
                     </TableCell>
 
                     <TableCell>
+                      {property.postedBy === "User" ? (
+                        <Tooltip title={`Phone: ${property.ownerDetails?.phone || "N/A"}`} arrow>
+                          <Chip
+                            label={`User: ${property.ownerDetails?.name || "Customer"}`}
+                            size="small"
+                            variant="outlined"
+                            sx={{ fontWeight: 550 }}
+                          />
+                        </Tooltip>
+                      ) : (
+                        <Chip
+                          label="Admin"
+                          size="small"
+                          sx={{ backgroundColor: "#374151", color: "#fff", fontWeight: 550 }}
+                        />
+                      )}
+                    </TableCell>
+
+                    <TableCell>
                       <Chip
-                        label={property.bookingStatus}
+                        label={property.status || "Approved"}
                         size="small"
                         sx={{
-                          backgroundColor: property.bookingStatus === "Available" ? "#059669" : property.bookingStatus === "Reserved" ? "#d97706" : "#dc2626",
+                          backgroundColor:
+                            property.status === "Pending"
+                              ? "#d97706"
+                              : property.status === "Rejected"
+                              ? "#dc2626"
+                              : "#059669",
                           color: "#fff",
                           fontWeight: 600,
                         }}

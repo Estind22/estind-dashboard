@@ -55,6 +55,7 @@ function PropertiesPageContent() {
   const sectorTypeFilter = searchParams.get("sectorType") || "";
   const activeFilter = searchParams.get("active") || "";
   const statusFilter = searchParams.get("status") || "";
+  const sortFilter = searchParams.get("sort") || "updatedAt_desc";
 
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [deletingItem, setDeletingItem] = useState(null);
@@ -75,7 +76,8 @@ function PropertiesPageContent() {
     listingType: listingTypeFilter,
     sectorType: sectorTypeFilter,
     active: activeFilter,
-    status: statusFilter
+    status: statusFilter,
+    sort: sortFilter
   });
 
   const responseData = response?.data?.data || {};
@@ -107,6 +109,7 @@ function PropertiesPageContent() {
     let updated = false;
     if (!params.has("page")) { params.set("page", "1"); updated = true; }
     if (!params.has("limit")) { params.set("limit", "10"); updated = true; }
+    if (!params.has("sort")) { params.set("sort", "updatedAt_desc"); updated = true; }
     if (updated) router.push(pathname + "?" + params.toString(), { scroll: false });
   }, [pathname, router]);
 
@@ -124,7 +127,7 @@ function PropertiesPageContent() {
 
   const handleReset = () => {
     setSearchInput("");
-    router.push(pathname + "?page=1&limit=10", { scroll: false });
+    router.push(pathname + "?page=1&limit=10&sort=updatedAt_desc", { scroll: false });
     refetch();
   };
 
@@ -200,7 +203,7 @@ function PropertiesPageContent() {
 
         {/* Search + Filters */}
         <div className="mb-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-          
+
           {/* Search box */}
           <div className="w-full sm:flex-1">
             <TextField
@@ -312,6 +315,20 @@ function PropertiesPageContent() {
                 <MenuItem value="Pending">Pending</MenuItem>
                 <MenuItem value="Approved">Approved</MenuItem>
                 <MenuItem value="Rejected">Rejected</MenuItem>
+              </Select>
+            </FormControl>
+            {/* Sorting Option */}
+            <FormControl variant="outlined" size="small" sx={{ minWidth: 160, "& .MuiOutlinedInput-root": { borderRadius: "7px" } }}>
+              <InputLabel>Sort By</InputLabel>
+              <Select
+                label="Sort By"
+                value={sortFilter}
+                onChange={(e) => updateParams({ sort: e.target.value, page: 1 })}
+              >
+                <MenuItem value="updatedAt_desc">Updated: Newest First</MenuItem>
+                <MenuItem value="updatedAt_asc">Updated: Oldest First</MenuItem>
+                <MenuItem value="createdAt_desc">Created: Newest First</MenuItem>
+                <MenuItem value="createdAt_asc">Created: Oldest First</MenuItem>
               </Select>
             </FormControl>
 

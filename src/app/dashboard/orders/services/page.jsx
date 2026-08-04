@@ -4,26 +4,23 @@ import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   Button, TextField, FormControl, InputLabel, Select, MenuItem,
-  Tooltip, InputAdornment, Dialog, DialogTitle, DialogContent,
-  DialogActions, Typography, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Paper, Stack, TablePagination,
-  Divider, Chip, Box, IconButton
+  Tooltip, InputAdornment, TablePagination
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
-import EditIcon from "@mui/icons-material/Edit";
 import ShoppingBagIcon from "@mui/icons-material/ShoppingBag";
-import CancelIcon from "@mui/icons-material/Cancel";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
 
 import InnerDashboardLayout from "@/components/dashboard/InnerDashboardLayout";
 import StatCard2 from "@/components/shared/StatCard2";
-import TableSkeleton2 from "@/components/shared/TableSkeleton2";
 import { useServiceOrders } from "@/hooks/useServiceOrders";
 import { useCities } from "@/hooks/useCities";
-import { formatDateWithTime, formatRelativeTime } from "@/lib/services/dateFormat";
+
+import ServiceOrdersTable from "./components/ServiceOrdersTable";
+import StatusUpdateDialog from "./components/StatusUpdateDialog";
+import OrderDetailsDialog from "./components/OrderDetailsDialog";
 
 function ServiceOrdersPageContent() {
   const router = useRouter();
@@ -73,6 +70,10 @@ function ServiceOrdersPageContent() {
   const [newOrderStatus, setNewOrderStatus] = useState("");
   const [newPaymentStatus, setNewPaymentStatus] = useState("");
   const [updating, setUpdating] = useState(false);
+
+  // ---------- Dialog Actions (View complete order details) ----------
+  const [viewOrder, setViewOrder] = useState(null);
+  const [viewOrderDialogOpen, setViewOrderDialogOpen] = useState(false);
 
   // Sync search input with URL changes
   useEffect(() => {
@@ -153,18 +154,6 @@ function ServiceOrdersPageContent() {
     }
   };
 
-  // UI Status Chips
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "Pending": return "#d97706";
-      case "Accepted": return "#2563eb";
-      case "In Progress": return "#4f46e5";
-      case "Completed": return "#059669";
-      case "Cancelled": return "#dc2626";
-      default: return "#9ca3af";
-    }
-  };
-
   return (
     <InnerDashboardLayout>
       <div className="mb-5 flex items-center justify-between flex-col sm:flex-row gap-3">
@@ -200,14 +189,14 @@ function ServiceOrdersPageContent() {
           Icon={CheckCircleIcon}
           bg="from-emerald-600 to-emerald-800"
         />
-        <StatCard2
+        {/* <StatCard2
           title="Service Payments"
           value="Prepaid Only"
           subtitle="COD Not Allowed"
           loading={isLoading}
           Icon={HourglassEmptyIcon}
           bg="from-indigo-600 to-indigo-800"
-        />
+        /> */}
       </div>
 
       <div className="bg-card p-3 sm:p-6 border border-border rounded-xl w-full">
@@ -218,7 +207,7 @@ function ServiceOrdersPageContent() {
 
         {/* Filters */}
         <div className="mb-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-          
+
           {/* Search box */}
           <div className="w-full sm:flex-1">
             <TextField
@@ -290,125 +279,17 @@ function ServiceOrdersPageContent() {
         </div>
 
         {/* Data Table */}
-        <TableContainer component={Paper} elevation={0} sx={{ border: 1, borderColor: "grey.200", borderRadius: 3 }}>
-          <Table stickyHeader sx={{ minWidth: 650 }}>
-            <TableHead sx={{ bgcolor: "grey.50" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 800 }}>Sr No</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Order ID</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Customer Details</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>City</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Service Items & Status</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Total Price</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Payment Status</TableCell>
-                <TableCell sx={{ fontWeight: 800 }}>Created At</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 800 }}>Actions</TableCell>
-              </TableRow>
-            </TableHead>
-
-            {isLoading ? (
-              <TableSkeleton2 rows={5} columns={9} />
-            ) : (
-              <TableBody>
-                {orders.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={9} align="center" sx={{ py: 8, color: "text.secondary" }}>
-                      No service bookings found.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  orders.map((order, index) => (
-                    <TableRow key={order._id} hover>
-                      <TableCell>
-                        {(page - 1) * limit + index + 1}
-                      </TableCell>
-
-                      <TableCell sx={{ fontMono: "true", fontWeight: 700 }}>
-                        {order.orderId}
-                      </TableCell>
-
-                      <TableCell>
-                        <Typography variant="body2" fontWeight="700">{order.customer?.name || "-"}</Typography>
-                        <Typography variant="caption" color="text.secondary">{order.customer?.phone || "-"}</Typography>
-                      </TableCell>
-
-                      <TableCell>{order.city?.name || "-"}</TableCell>
-
-                      <TableCell>
-                        <Stack spacing={1}>
-                          {order.items?.map((item) => (
-                            <Stack
-                              key={item._id}
-                              direction="row"
-                              spacing={1.5}
-                              alignItems="center"
-                              justifyContent="space-between"
-                              sx={{ p: 1, border: 1, borderColor: "grey.100", borderRadius: 2, bgcolor: "grey.50/50" }}
-                            >
-                              <Typography variant="caption" fontWeight="600">
-                                {item.service?.name} (x{item.quantity})
-                              </Typography>
-                              <Stack direction="row" spacing={1} alignItems="center">
-                                <Chip
-                                  size="small"
-                                  label={item.orderStatus}
-                                  sx={{
-                                    backgroundColor: getStatusColor(item.orderStatus),
-                                    color: "#fff",
-                                    fontWeight: 600,
-                                    fontSize: 9,
-                                    height: 18
-                                  }}
-                                />
-                                <IconButton size="small" onClick={() => handleOpenStatusDialog(order, item)}>
-                                  <EditIcon sx={{ fontSize: 13 }} />
-                                </IconButton>
-                              </Stack>
-                            </Stack>
-                          ))}
-                        </Stack>
-                      </TableCell>
-
-                      <TableCell sx={{ fontWeight: 800 }}>₹{order.total}</TableCell>
-
-                      <TableCell>
-                        <Chip
-                          label={order.paymentStatus}
-                          size="small"
-                          sx={{
-                            backgroundColor: order.paymentStatus === "Paid" ? "#059669" : order.paymentStatus === "Failed" ? "#dc2626" : "#d97706",
-                            color: "#fff",
-                            fontWeight: 600,
-                          }}
-                        />
-                      </TableCell>
-
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <Tooltip title={formatDateWithTime(order?.createdAt) || ""} arrow>
-                            <span className="text-sm font-medium">{formatRelativeTime(order?.createdAt) || "-"}</span>
-                          </Tooltip>
-                          <span className="text-xs text-gray-400">created</span>
-                        </div>
-                      </TableCell>
-
-                      <TableCell align="right">
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          onClick={() => handleOpenStatusDialog(order, null)}
-                          sx={{ textTransform: "none", fontSize: 11, borderRadius: "6px" }}
-                        >
-                          Payment Setup
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            )}
-          </Table>
-        </TableContainer>
+        <ServiceOrdersTable
+          orders={orders}
+          isLoading={isLoading}
+          page={page}
+          limit={limit}
+          handleOpenStatusDialog={handleOpenStatusDialog}
+          onRowClick={(order) => {
+            setViewOrder(order);
+            setViewOrderDialogOpen(true);
+          }}
+        />
 
         {/* Table Pagination */}
         <TablePagination
@@ -423,54 +304,24 @@ function ServiceOrdersPageContent() {
       </div>
 
       {/* STATUS UPDATE DIALOG */}
-      <Dialog open={statusDialogOpen} onClose={() => setStatusDialogOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle fontWeight="bold">Update Booking Parameters</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={3} sx={{ pt: 1 }}>
-            
-            {/* If specific item is selected, allow updating its orderStatus */}
-            {selectedItemId && (
-              <FormControl size="small" fullWidth>
-                <InputLabel>Order Status</InputLabel>
-                <Select
-                  value={newOrderStatus}
-                  label="Order Status"
-                  onChange={(e) => setNewOrderStatus(e.target.value)}
-                >
-                  <MenuItem value="Pending">Pending</MenuItem>
-                  <MenuItem value="Accepted">Accepted</MenuItem>
-                  <MenuItem value="In Progress">In Progress</MenuItem>
-                  <MenuItem value="Completed">Completed</MenuItem>
-                  <MenuItem value="Cancelled">Cancelled</MenuItem>
-                </Select>
-              </FormControl>
-            )}
+      <StatusUpdateDialog
+        open={statusDialogOpen}
+        onClose={() => setStatusDialogOpen(false)}
+        updating={updating}
+        selectedItemId={selectedItemId}
+        newOrderStatus={newOrderStatus}
+        setNewOrderStatus={setNewOrderStatus}
+        newPaymentStatus={newPaymentStatus}
+        setNewPaymentStatus={setNewPaymentStatus}
+        onSave={handleSaveStatus}
+      />
 
-            {/* Always allow updating parent order paymentStatus */}
-            <FormControl size="small" fullWidth>
-              <InputLabel>Payment Status</InputLabel>
-              <Select
-                value={newPaymentStatus}
-                label="Payment Status"
-                onChange={(e) => setNewPaymentStatus(e.target.value)}
-              >
-                <MenuItem value="Pending">Pending</MenuItem>
-                <MenuItem value="Paid">Paid</MenuItem>
-                <MenuItem value="Failed">Failed</MenuItem>
-              </Select>
-            </FormControl>
-
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ p: 3, gap: 1 }}>
-          <Button onClick={() => setStatusDialogOpen(false)} disabled={updating} variant="outlined">
-            Cancel
-          </Button>
-          <Button onClick={handleSaveStatus} disabled={updating} variant="contained" sx={{ bgcolor: "black", "&:hover": { bgcolor: "zinc-900" } }}>
-            {updating ? "Saving..." : "Save Changes"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* VIEW ORDER DETAILS DIALOG */}
+      <OrderDetailsDialog
+        open={viewOrderDialogOpen}
+        onClose={() => setViewOrderDialogOpen(false)}
+        order={viewOrder}
+      />
     </InnerDashboardLayout>
   );
 }

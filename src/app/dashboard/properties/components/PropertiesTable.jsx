@@ -21,7 +21,7 @@ export default function PropertiesTable({
   const properties = Array.isArray(apiData?.properties) ? apiData.properties : [];
   const totalCount = apiData?.totalCount || 0;
   const page = apiData?.pagination?.page || 1;
-  const columnsCount = 9;
+  const columnsCount = 10;
 
   return (
     <div>
@@ -36,18 +36,19 @@ export default function PropertiesTable({
               <TableCell>Price / Rent</TableCell>
               <TableCell>Posted By</TableCell>
               <TableCell>Approval</TableCell>
+              <TableCell>Booking Status</TableCell>
               <TableCell>Active</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
 
           {dataLoading ? (
-            <TableSkeleton2 rows={5} columns={9} />
+            <TableSkeleton2 rows={5} columns={10} />
           ) : (
             <TableBody>
               {properties.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} align="center" sx={{ py: 8, color: "text.secondary" }}>
+                  <TableCell colSpan={10} align="center" sx={{ py: 8, color: "text.secondary" }}>
                     No properties found.
                   </TableCell>
                 </TableRow>
@@ -115,6 +116,23 @@ export default function PropertiesTable({
                               ? "#d97706"
                               : property.status === "Rejected"
                               ? "#dc2626"
+                              : "#059669",
+                          color: "#fff",
+                          fontWeight: 600,
+                        }}
+                      />
+                    </TableCell>
+
+                    <TableCell>
+                      <Chip
+                        label={property.bookingStatus || "Available"}
+                        size="small"
+                        sx={{
+                          backgroundColor:
+                            property.bookingStatus === "Reserved"
+                              ? "#d97706"
+                              : property.bookingStatus === "Booked"
+                              ? "#2563eb"
                               : "#059669",
                           color: "#fff",
                           fontWeight: 600,

@@ -26,6 +26,8 @@ import {
   Build as ServiceIcon,
   ShoppingBag as ShoppingBagIcon,
   Business as BusinessIcon,
+  Settings as SettingsIcon,
+  AccountBalanceWallet as AccountBalanceWalletIcon,
 } from "@mui/icons-material";
 
 const drawerWidth = 260;
@@ -57,6 +59,18 @@ export default function Sidebar({
         label: "Service Bookings",
         icon: <ShoppingBagIcon />,
         path: "/dashboard/orders/services",
+        permissions: "services.view",
+      },
+      {
+        label: "Property Bookings",
+        icon: <ShoppingBagIcon />,
+        path: "/dashboard/orders/properties",
+        permissions: "services.view",
+      },
+      {
+        label: "Transactions",
+        icon: <AccountBalanceWalletIcon />,
+        path: "/dashboard/transactions",
         permissions: "services.view",
       },
       {
@@ -176,6 +190,12 @@ export default function Sidebar({
         label: "Company Details",
         icon: <BusinessIcon />,
         path: "/dashboard/company-details",
+        permissions: "policies.view",
+      },
+      {
+        label: "Settings",
+        icon: <SettingsIcon />,
+        path: "/dashboard/settings",
         permissions: "policies.view",
       },
     ];

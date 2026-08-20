@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import {
   Drawer, Button, TextField, Switch, FormControlLabel, Stack, Typography,
   FormControl, InputLabel, Select, MenuItem, Box, IconButton,
-  Divider, Alert, FormHelperText, Chip, Tooltip, Checkbox, Tabs, Tab
+  Divider, Alert, FormHelperText, Chip, Tooltip, Checkbox, Tabs, Tab,
+  Autocomplete
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import AddIcon from "@mui/icons-material/Add";
@@ -150,7 +151,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
   const ownerDetailsValue = watch("ownerDetails");
 
   // Fetch localities dynamically based on selected city in drawer
-  const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true" });
+  const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true", page: 1, limit: 100 });
   const localitiesList = localitiesDataQuery?.data?.data?.data?.localities || localitiesDataQuery?.data?.data || [];
 
   // Fetch projects dynamically based on selected city in drawer
@@ -379,63 +380,87 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                 <Controller
                   name="city"
                   control={control}
-                  render={({ field }) => (
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
-                      <FormControl size="small" fullWidth error={!!errors.city}>
-                        <InputLabel>City</InputLabel>
-                        <Select {...field} label="City" disabled={isPending} onChange={(e) => {
-                          field.onChange(e.target.value);
-                          setValue("locality", "");
-                          setValue("project", "");
-                        }}>
-                          <MenuItem value="" disabled>Select City</MenuItem>
-                          {citiesList.map((c) => (
-                            <MenuItem key={c._id} value={c._id}>{c.name}</MenuItem>
-                          ))}
-                        </Select>
-                        {errors.city && <FormHelperText>{errors.city.message}</FormHelperText>}
-                      </FormControl>
-                      <Tooltip title="Quick Add City" arrow>
-                        <IconButton
-                          color="primary"
-                          onClick={() => setCityDialogOpen(true)}
+                  render={({ field }) => {
+                    const selectedCity = citiesList.find((c) => c._id === field.value) || null;
+                    return (
+                      <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
+                        <Autocomplete
+                          options={citiesList}
+                          getOptionLabel={(option) => option.name || ""}
+                          value={selectedCity}
+                          isOptionEqualToValue={(option, value) => option._id === value._id}
+                          onChange={(event, newValue) => {
+                            field.onChange(newValue ? newValue._id : "");
+                            setValue("locality", "");
+                            setValue("project", "");
+                          }}
                           disabled={isPending}
-                          sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
-                        >
-                          <AddIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-                  )}
+                          fullWidth
+                          size="small"
+                          renderInput={(params) => (
+                            <TextField
+                              {...params}
+                              label="City"
+                              error={!!errors.city}
+                              helperText={errors.city?.message}
+                            />
+                          )}
+                        />
+                        <Tooltip title="Quick Add City" arrow>
+                          <IconButton
+                            color="primary"
+                            onClick={() => setCityDialogOpen(true)}
+                            disabled={isPending}
+                            sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
+                          >
+                            <AddIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    );
+                  }}
                 />
 
                 <Controller
                   name="locality"
                   control={control}
-                  render={({ field }) => (
-                    <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
-                      <FormControl size="small" fullWidth error={!!errors.locality} disabled={!cityValue || isPending}>
-                        <InputLabel>Locality</InputLabel>
-                        <Select {...field} label="Locality">
-                          <MenuItem value="" disabled>Select Locality</MenuItem>
-                          {localitiesList.map((loc) => (
-                            <MenuItem key={loc._id} value={loc._id}>{loc.name}</MenuItem>
-                          ))}
-                        </Select>
-                        {errors.locality && <FormHelperText>{errors.locality.message}</FormHelperText>}
-                      </FormControl>
-                      <Tooltip title="Quick Add Locality" arrow>
-                        <IconButton
-                          color="primary"
-                          onClick={() => setLocalityDialogOpen(true)}
+                  render={({ field }) => {
+                    const selectedLocality = localitiesList.find((loc) => loc._id === field.value) || null;
+                    return (
+                      <Stack direction="row" spacing={1} alignItems="center" sx={{ width: "100%" }}>
+                        <Autocomplete
+                          options={localitiesList}
+                          getOptionLabel={(option) => option.name || ""}
+                          value={selectedLocality}
+                          isOptionEqualToValue={(option, value) => option._id === value._id}
+                          onChange={(event, newValue) => {
+                            field.onChange(newValue ? newValue._id : "");
+                          }}
                           disabled={!cityValue || isPending}
-                          sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
-                        >
-                          <AddIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </Stack>
-                  )}
+                          fullWidth
+                          size="small"
+                          renderInput={(params) => (
+                            <TextField
+                              {...params}
+                              label="Locality"
+                              error={!!errors.locality}
+                              helperText={errors.locality?.message}
+                            />
+                          )}
+                        />
+                        <Tooltip title="Quick Add Locality" arrow>
+                          <IconButton
+                            color="primary"
+                            onClick={() => setLocalityDialogOpen(true)}
+                            disabled={!cityValue || isPending}
+                            sx={{ border: 1, borderColor: "grey.300", borderRadius: 1.5, p: 0.8 }}
+                          >
+                            <AddIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </Stack>
+                    );
+                  }}
                 />
               </Stack>
 

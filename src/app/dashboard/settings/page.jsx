@@ -57,8 +57,6 @@ export default function SettingsPage() {
             onChange={(_, val) => setActiveTab(val)}
             sx={{
               "& .MuiTab-root": { fontSize: 13, fontWeight: 700, textTransform: "none" },
-              "& .Mui-selected": { color: "black !important" },
-              "& .MuiTabs-indicator": { backgroundColor: "black" }
             }}
           >
             <Tab label="Property Posting Charges" />
@@ -98,13 +96,7 @@ export default function SettingsPage() {
                 variant="contained"
                 disabled={saving || isLoading}
                 sx={{
-                  bgcolor: "black",
                   textTransform: "none",
-                  fontWeight: 700,
-                  px: 4,
-                  py: 1.2,
-                  borderRadius: "8px",
-                  "&:hover": { bgcolor: "zinc-900" }
                 }}
               >
                 {saving ? "Saving Changes..." : "Save Settings"}

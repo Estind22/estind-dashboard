@@ -52,6 +52,5 @@ export const useCities = () => {
             toast.error(err?.response?.data?.message || 'Failed to delete city');
         }
     });
-
     return { citiesQuery, createCity, updateCity, deleteCity };
 };

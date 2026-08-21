@@ -34,7 +34,7 @@ function ProjectsPageContent() {
   const { citiesQuery } = useCities();
   const { localitiesQuery } = useLocalities();
 
-  const citiesData = citiesQuery({ active: "true" });
+  const citiesData = citiesQuery({ active: "true", limit: 100, page: 1 });
   const citiesList = citiesData?.data?.data?.data?.cities || [];
 
   // ---------- Drawer States ----------
@@ -61,7 +61,7 @@ function ProjectsPageContent() {
   const [deletingItem, setDeletingItem] = useState(null);
 
   // Fetch localities for selected city filter
-  const localitiesData = localitiesQuery({ city: cityFilter, active: "true" });
+  const localitiesData = localitiesQuery({ city: cityFilter, active: "true", limit: 100, page: 1 });
   const localitiesList = localitiesData?.data?.data?.data?.localities || localitiesData?.data?.data || [];
 
   // ---------- Fetch Data ----------
@@ -202,7 +202,7 @@ function ProjectsPageContent() {
 
         {/* Search + Filters */}
         <div className="mb-4 flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-          
+
           {/* Search box */}
           <div className="w-full sm:flex-1">
             <TextField

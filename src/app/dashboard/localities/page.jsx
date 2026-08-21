@@ -32,7 +32,7 @@ function LocalitiesPageContent() {
   const { localitiesQuery, deleteLocality } = useLocalities();
   const { citiesQuery } = useCities();
 
-  const citiesData = citiesQuery({ active: "true" });
+  const citiesData = citiesQuery({ active: "true", limit: 100, page: 1 });
   const citiesList = citiesData?.data?.data?.data?.cities || [];
 
   // ---------- Filters from URL ----------

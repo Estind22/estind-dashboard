@@ -34,7 +34,7 @@ function PropertiesPageContent() {
   const { citiesQuery } = useCities();
   const { localitiesQuery } = useLocalities();
 
-  const citiesData = citiesQuery({ active: "true" });
+  const citiesData = citiesQuery({ active: "true", limit: 100, page: 1 });
   const citiesList = citiesData?.data?.data?.data?.cities || [];
 
   // ---------- Filters from URL ----------
@@ -63,7 +63,7 @@ function PropertiesPageContent() {
   const [editingProperty, setEditingProperty] = useState(null);
 
   // Fetch localities for selected city filter
-  const localitiesData = localitiesQuery({ city: cityFilter, active: "true" });
+  const localitiesData = localitiesQuery({ city: cityFilter, active: "true", limit: 100, page: 1 });
   const localitiesList = localitiesData?.data?.data?.data?.localities || localitiesData?.data?.data || [];
 
   // ---------- Fetch Data ----------

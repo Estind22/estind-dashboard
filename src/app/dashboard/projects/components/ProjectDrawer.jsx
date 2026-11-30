@@ -19,6 +19,7 @@ import { useLocalities } from "@/hooks/useLocalities";
 import CityDialog from "../../cities/components/CityDialog";
 import LocalityDialog from "../../localities/components/LocalityDialog";
 import RTEFieldGlobal from "@/components/shared/RTEFieldGlobal";
+import AmenitiesSection from "@/components/shared/AmenitiesSection";
 import toast from "react-hot-toast";
 
 const projectSchema = z.object({
@@ -34,6 +35,17 @@ const projectSchema = z.object({
   active: z.boolean().default(true),
   description: z.string().default(""),
   amenities: z.array(z.string()).default([]),
+  configurations: z.array(
+    z.object({
+      bhk: z.coerce.number().min(1),
+      sizes: z.array(
+        z.object({
+          areaValue: z.coerce.number().min(1),
+          areaUnit: z.enum(["Sq-Ft", "Sq-Yd", "Sq-Mt", "Gaj", "Acre"]).default("Sq-Ft"),
+        })
+      ).default([]),
+    })
+  ).default([]),
   images: z.array(z.string()).default([]),
 });
 
@@ -73,7 +85,7 @@ function CustomTabPanel(props) {
   );
 }
 
-export default function ProjectDrawer({ open, onClose, editingProject = null }) {
+export default function ProjectDrawer({ open, onClose, editingProject = null, onCreated = null }) {
   const isEditing = !!editingProject;
   const { createProject, updateProject } = useProjects();
   const { citiesQuery } = useCities();
@@ -89,6 +101,10 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
   const [galleryItems, setGalleryItems] = useState([]);
   const [isUploading, setIsUploading] = useState(false);
 
+  // Configuration builder local inputs
+  const [newBhk, setNewBhk] = useState("");
+  const [sizeInputs, setSizeInputs] = useState({}); // { [bhk]: { areaValue: "", areaUnit: "Sq-Ft" } }
+
   const citiesDataQuery = citiesQuery({ page: 1, limit: 50, active: "true" });
   const citiesList = citiesDataQuery?.data?.data?.data?.cities || [];
 
@@ -100,13 +116,14 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
     defaultValues: {
       name: "", slug: "", developer: "", city: "", locality: "",
       constructionStatus: "Ready to Move", active: true, description: "",
-      amenities: [], images: []
+      amenities: [], configurations: [], images: []
     },
   });
 
   const nameValue = watch("name");
   const cityValue = watch("city");
   const amenitiesValue = watch("amenities") || [];
+  const configurationsValue = watch("configurations") || [];
 
   // Fetch localities dynamically based on selected city in drawer
   const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true", page: 1, limit: 100 });
@@ -136,6 +153,7 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
         active: editingProject.active ?? true,
         description: editingProject.description || "",
         amenities: editingProject.amenities || [],
+        configurations: editingProject.configurations || [],
         images: editingProject.images || []
       });
       setGalleryItems(
@@ -151,10 +169,12 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
       reset({
         name: "", slug: "", developer: "", city: "", locality: "",
         constructionStatus: "Ready to Move", active: true, description: "",
-        amenities: [], images: []
+        amenities: [], configurations: [], images: []
       });
       setGalleryItems([]);
     }
+    setNewBhk("");
+    setSizeInputs({});
     setTabValue(0);
   }, [editingProject, reset]);
 
@@ -220,7 +240,13 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
     if (isEditing) {
       updateProject.mutate({ id: editingProject._id, data: finalValues }, { onSuccess: onClose });
     } else {
-      createProject.mutate(finalValues, { onSuccess: onClose });
+      createProject.mutate(finalValues, {
+        onSuccess: (res) => {
+          const created = res?.data?.data || res?.data;
+          if (onCreated && created) onCreated(created);
+          onClose();
+        }
+      });
     }
   };
 
@@ -440,35 +466,172 @@ export default function ProjectDrawer({ open, onClose, editingProject = null }) 
                 />
               </Stack>
 
-              {/* Amenities Checkboxes */}
-              <Stack spacing={1}>
-                <Typography variant="body2" fontWeight="bold">Amenities</Typography>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
-                  {PREDEFINED_AMENITIES.map((amenity) => {
-                    const isChecked = amenitiesValue.includes(amenity);
-                    return (
-                      <FormControlLabel
-                        key={amenity}
-                        control={
-                          <Checkbox
-                            checked={isChecked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setValue("amenities", [...amenitiesValue, amenity], { shouldDirty: true });
-                              } else {
-                                setValue("amenities", amenitiesValue.filter((a) => a !== amenity), { shouldDirty: true });
+              {/* Project Configurations (BHK & Sizes) */}
+              <Box sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.default" }}>
+                <Typography variant="body2" fontWeight="bold" sx={{ mb: 0.5 }}>
+                  Available Configurations (BHK &amp; Sizes)
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+                  Add BHK types (e.g. 2, 3, 4) and their available area sizes so they can be quickly selected when posting a property.
+                </Typography>
+
+                {/* Add BHK Row */}
+                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
+                  <TextField
+                    label="Add BHK (e.g. 2)"
+                    type="number"
+                    size="small"
+                    value={newBhk}
+                    onChange={(e) => setNewBhk(e.target.value)}
+                    slotProps={{ htmlInput: { min: 1 } }}
+                    sx={{ width: 170, bgcolor: "background.paper" }}
+                    disabled={isPending}
+                  />
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    disabled={isPending || !newBhk || Number(newBhk) < 1}
+                    onClick={() => {
+                      const bhkNum = Number(newBhk);
+                      if (configurationsValue.some((c) => Number(c.bhk) === bhkNum)) {
+                        toast.error(`${bhkNum} BHK already added`);
+                        return;
+                      }
+                      setValue("configurations", [...configurationsValue, { bhk: bhkNum, sizes: [] }], { shouldDirty: true });
+                      setNewBhk("");
+                    }}
+                    sx={{ height: 40, textTransform: "none", fontWeight: 700 }}
+                  >
+                    Add BHK
+                  </Button>
+                </Stack>
+
+                {/* Configurations List */}
+                {configurationsValue.length > 0 && (
+                  <Stack spacing={2}>
+                    {configurationsValue.map((cfg) => {
+                      const draft = sizeInputs[cfg.bhk] || { areaValue: "", areaUnit: "Sq-Ft" };
+                      return (
+                        <Box
+                          key={cfg.bhk}
+                          sx={{ p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}
+                        >
+                          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
+                            <Typography variant="subtitle2" fontWeight="bold">
+                              {cfg.bhk} BHK ({cfg.sizes?.length || 0} {cfg.sizes?.length === 1 ? "size" : "sizes"})
+                            </Typography>
+                            <Button
+                              size="small"
+                              color="error"
+                              onClick={() => {
+                                setValue(
+                                  "configurations",
+                                  configurationsValue.filter((c) => Number(c.bhk) !== Number(cfg.bhk)),
+                                  { shouldDirty: true }
+                                );
+                              }}
+                              disabled={isPending}
+                              sx={{ textTransform: "none", fontSize: 12 }}
+                            >
+                              Remove BHK
+                            </Button>
+                          </Stack>
+
+                          {/* Existing Sizes Chips */}
+                          {cfg.sizes?.length > 0 && (
+                            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
+                              {cfg.sizes.map((sz, sIdx) => (
+                                <Chip
+                                  key={sIdx}
+                                  label={`${sz.areaValue} ${sz.areaUnit}`}
+                                  size="small"
+                                  onDelete={() => {
+                                    const updated = configurationsValue.map((c) =>
+                                      Number(c.bhk) === Number(cfg.bhk)
+                                        ? { ...c, sizes: c.sizes.filter((_, idx) => idx !== sIdx) }
+                                        : c
+                                    );
+                                    setValue("configurations", updated, { shouldDirty: true });
+                                  }}
+                                />
+                              ))}
+                            </Box>
+                          )}
+
+                          {/* Add Size to this BHK */}
+                          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
+                            <TextField
+                              label="Area Size"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 1250"
+                              value={draft.areaValue}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, areaValue: e.target.value }
+                                }))
                               }
-                            }}
-                            disabled={isPending}
-                            size="small"
-                          />
-                        }
-                        label={<Typography variant="body2">{amenity}</Typography>}
-                      />
-                    );
-                  })}
-                </div>
-              </Stack>
+                              slotProps={{ htmlInput: { min: 1 } }}
+                              sx={{ width: { xs: "100%", sm: 140 } }}
+                              disabled={isPending}
+                            />
+                            <FormControl size="small" sx={{ width: { xs: "100%", sm: 120 } }}>
+                              <InputLabel>Unit</InputLabel>
+                              <Select
+                                label="Unit"
+                                value={draft.areaUnit}
+                                onChange={(e) =>
+                                  setSizeInputs((prev) => ({
+                                    ...prev,
+                                    [cfg.bhk]: { ...draft, areaUnit: e.target.value }
+                                  }))
+                                }
+                              >
+                                {["Sq-Ft", "Sq-Yd", "Sq-Mt", "Gaj", "Acre"].map((u) => (
+                                  <MenuItem key={u} value={u}>{u}</MenuItem>
+                                ))}
+                              </Select>
+                            </FormControl>
+                            <Button
+                              variant="contained"
+                              size="small"
+                              disabled={isPending || !draft.areaValue || Number(draft.areaValue) <= 0}
+                              onClick={() => {
+                                const areaNum = Number(draft.areaValue);
+                                const updated = configurationsValue.map((c) =>
+                                  Number(c.bhk) === Number(cfg.bhk)
+                                    ? { ...c, sizes: [...(c.sizes || []), { areaValue: areaNum, areaUnit: draft.areaUnit }] }
+                                    : c
+                                );
+                                setValue("configurations", updated, { shouldDirty: true });
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { areaValue: "", areaUnit: draft.areaUnit }
+                                }));
+                              }}
+                              sx={{ height: 40, textTransform: "none", fontWeight: 700 }}
+                            >
+                              + Add Size
+                            </Button>
+                          </Stack>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
+                )}
+              </Box>
+
+              {/* Amenities */}
+              <AmenitiesSection
+                predefinedAmenities={PREDEFINED_AMENITIES}
+                amenitiesValue={amenitiesValue}
+                onChange={(nextAmenities) =>
+                  setValue("amenities", nextAmenities, { shouldDirty: true })
+                }
+                disabled={isPending}
+              />
 
               {/* Active Visibility */}
               <Controller

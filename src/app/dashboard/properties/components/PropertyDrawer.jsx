@@ -20,7 +20,9 @@ import { useProjects } from "@/hooks/useProjects";
 import { useStaffs } from "@/hooks/useStaffs";
 import CityDialog from "../../cities/components/CityDialog";
 import LocalityDialog from "../../localities/components/LocalityDialog";
+import ProjectDrawer from "../../projects/components/ProjectDrawer";
 import RTEFieldGlobal from "@/components/shared/RTEFieldGlobal";
+import AmenitiesSection from "@/components/shared/AmenitiesSection";
 import toast from "react-hot-toast";
 
 const propertySchema = z.object({
@@ -108,6 +110,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
 
   const [cityDialogOpen, setCityDialogOpen] = useState(false);
   const [localityDialogOpen, setLocalityDialogOpen] = useState(false);
+  const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
 
   // Tab state
   const [tabValue, setTabValue] = useState(0);
@@ -143,6 +146,10 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
 
   const titleValue = watch("title");
   const cityValue = watch("city");
+  const projectValue = watch("project");
+  const bhkValue = watch("bhk");
+  const areaValueWatch = watch("areaValue");
+  const areaUnitWatch = watch("areaUnit");
   const sectorTypeValue = watch("sectorType");
   const listingTypeValue = watch("listingType");
   const propertyTypeValue = watch("propertyType");
@@ -157,6 +164,10 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
   // Fetch projects dynamically based on selected city in drawer
   const projectsDataQuery = projectsQuery({ city: cityValue, active: "true", limit: 100 });
   const projectsList = projectsDataQuery?.data?.data?.data?.projects || [];
+
+  const selectedProjectObj = projectsList.find((p) => p._id === projectValue) || null;
+  const projectConfigurations = selectedProjectObj?.configurations || [];
+  const selectedConfig = projectConfigurations.find((c) => Number(c.bhk) === Number(bhkValue)) || null;
 
   // Auto-generate slug from title
   useEffect(() => {
@@ -552,24 +563,118 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                 />
               </Stack>
 
-              {/* Associated Project */}
-              <Controller
-                name="project"
-                control={control}
-                render={({ field }) => (
-                  <FormControl size="small" fullWidth disabled={!cityValue || isPending}>
-                    <InputLabel>Associated Project</InputLabel>
-                    <Select {...field} label="Associated Project">
-                      <MenuItem value="">None / Independent</MenuItem>
-                      {projectsList.map((proj) => (
-                        <MenuItem key={proj._id} value={proj._id}>
-                          {proj.name} ({proj.developer || "Independent"})
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
+              {/* Associated Project + Create Project */}
+              <Box>
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <Controller
+                    name="project"
+                    control={control}
+                    render={({ field }) => (
+                      <FormControl size="small" fullWidth disabled={!cityValue || isPending}>
+                        <InputLabel>Associated Project</InputLabel>
+                        <Select
+                          {...field}
+                          label="Associated Project"
+                          onChange={(e) => {
+                            const nextProjectId = e.target.value;
+                            field.onChange(nextProjectId);
+                            if (!editingProperty && nextProjectId) {
+                              const matched = projectsList.find((p) => p._id === nextProjectId);
+                              if (matched?.amenities?.length) {
+                                setValue("amenities", [...matched.amenities], { shouldDirty: true });
+                              }
+                            }
+                          }}
+                        >
+                          <MenuItem value="">None / Independent</MenuItem>
+                          {projectsList.map((proj) => (
+                            <MenuItem key={proj._id} value={proj._id}>
+                              {proj.name} ({proj.developer || "Independent"})
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
+                    )}
+                  />
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<AddIcon />}
+                    onClick={() => setProjectDrawerOpen(true)}
+                    disabled={isPending}
+                    sx={{ whiteSpace: "nowrap", height: 40, flexShrink: 0 }}
+                  >
+                    Create Project
+                  </Button>
+                </Stack>
+
+                {/* Available Project Configurations (BHK & Sizes) */}
+                {selectedProjectObj && projectConfigurations.length > 0 && (
+                  <Box
+                    sx={{
+                      mt: 1.5,
+                      p: 1.5,
+                      borderRadius: 1.5,
+                      border: 1,
+                      borderColor: "divider",
+                      bgcolor: "action.hover",
+                    }}
+                  >
+                    <Typography variant="caption" fontWeight="bold" color="text.secondary" display="block" mb={1}>
+                      Project Configurations — Select BHK & Size
+                    </Typography>
+                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                      {projectConfigurations.map((cfg, idx) => {
+                        const isSelectedBhk = Number(bhkValue) === Number(cfg.bhk);
+                        return (
+                          <Chip
+                            key={`${cfg.bhk}-${idx}`}
+                            label={`${cfg.bhk} BHK`}
+                            size="small"
+                            color={isSelectedBhk ? "primary" : "default"}
+                            variant={isSelectedBhk ? "filled" : "outlined"}
+                            onClick={() => {
+                              setValue("bhk", cfg.bhk, { shouldDirty: true });
+                              if (cfg.sizes?.length === 1) {
+                                setValue("areaValue", cfg.sizes[0].areaValue, { shouldDirty: true });
+                                setValue("areaUnit", cfg.sizes[0].areaUnit || "Sq-Ft", { shouldDirty: true });
+                              }
+                            }}
+                          />
+                        );
+                      })}
+                    </Stack>
+
+                    {selectedConfig?.sizes?.length > 0 && (
+                      <Box sx={{ mt: 1.25 }}>
+                        <Typography variant="caption" color="text.secondary" display="block" mb={0.75}>
+                          Available Sizes for {selectedConfig.bhk} BHK:
+                        </Typography>
+                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                          {selectedConfig.sizes.map((sz, sIdx) => {
+                            const isSelectedSize =
+                              Number(areaValueWatch) === Number(sz.areaValue) &&
+                              (areaUnitWatch || "Sq-Ft") === (sz.areaUnit || "Sq-Ft");
+                            return (
+                              <Chip
+                                key={`${sz.areaValue}-${sz.areaUnit}-${sIdx}`}
+                                label={`${sz.areaValue} ${sz.areaUnit || "Sq-Ft"}`}
+                                size="small"
+                                color={isSelectedSize ? "secondary" : "default"}
+                                variant={isSelectedSize ? "filled" : "outlined"}
+                                onClick={() => {
+                                  setValue("areaValue", sz.areaValue, { shouldDirty: true });
+                                  setValue("areaUnit", sz.areaUnit || "Sq-Ft", { shouldDirty: true });
+                                }}
+                              />
+                            );
+                          })}
+                        </Stack>
+                      </Box>
+                    )}
+                  </Box>
                 )}
-              />
+              </Box>
 
               {/* Associated Keyman */}
               <Controller
@@ -677,6 +782,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                     render={({ field }) => (
                       <TextField
                         {...field}
+                        value={field.value ?? ""}
                         label="BHK count"
                         type="number"
                         size="small"
@@ -695,6 +801,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                     render={({ field }) => (
                       <TextField
                         {...field}
+                        value={field.value ?? ""}
                         label="Bathrooms count"
                         type="number"
                         size="small"
@@ -714,6 +821,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                       render={({ field }) => (
                         <TextField
                           {...field}
+                          value={field.value ?? ""}
                           label="Which Floor"
                           type="number"
                           placeholder="e.g. 3"
@@ -815,35 +923,15 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                 />
               </Stack>
 
-              {/* Amenities (Predefined Multiple Checkboxes) */}
-              <Stack spacing={1}>
-                <Typography variant="body2" fontWeight="bold">Amenities</Typography>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-1">
-                  {PREDEFINED_AMENITIES.map((amenity) => {
-                    const isChecked = amenitiesValue.includes(amenity);
-                    return (
-                      <FormControlLabel
-                        key={amenity}
-                        control={
-                          <Checkbox
-                            checked={isChecked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setValue("amenities", [...amenitiesValue, amenity], { shouldDirty: true });
-                              } else {
-                                setValue("amenities", amenitiesValue.filter((a) => a !== amenity), { shouldDirty: true });
-                              }
-                            }}
-                            disabled={isPending}
-                            size="small"
-                          />
-                        }
-                        label={<Typography variant="body2">{amenity}</Typography>}
-                      />
-                    );
-                  })}
-                </div>
-              </Stack>
+              {/* Amenities */}
+              <AmenitiesSection
+                predefinedAmenities={PREDEFINED_AMENITIES}
+                amenitiesValue={amenitiesValue}
+                onChange={(nextAmenities) =>
+                  setValue("amenities", nextAmenities, { shouldDirty: true })
+                }
+                disabled={isPending}
+              />
 
               {/* Approval & Submission Details */}
               <Divider sx={{ my: 2 }} />
@@ -1063,6 +1151,25 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
         open={localityDialogOpen}
         onClose={() => setLocalityDialogOpen(false)}
         editingLocality={cityValue ? { city: cityValue } : null}
+      />
+
+      {/* Dynamic inline Project Creation Drawer */}
+      <ProjectDrawer
+        open={projectDrawerOpen}
+        onClose={() => setProjectDrawerOpen(false)}
+        onCreated={(created) => {
+          const createdCityId =
+            typeof created?.city === "object" ? created.city?._id : created?.city;
+          if (createdCityId && createdCityId !== cityValue) {
+            setValue("city", createdCityId, { shouldDirty: true });
+          }
+          if (created?._id) {
+            setValue("project", created._id, { shouldDirty: true });
+          }
+          if (!editingProperty && created?.amenities?.length) {
+            setValue("amenities", [...created.amenities], { shouldDirty: true });
+          }
+        }}
       />
     </Drawer>
   );

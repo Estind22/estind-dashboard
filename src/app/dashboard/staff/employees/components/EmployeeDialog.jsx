@@ -147,7 +147,7 @@ export default function EmployeeDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ borderBottom: "1px solid #e5e7eb", display: "flex", justifyContent: "space-between", alignItems: "center", py: 2 }}>
+      <DialogTitle sx={{ borderBottom: 1, borderColor: "divider", display: "flex", justifyContent: "space-between", alignItems: "center", py: 2 }}>
         <Typography variant="h6" fontWeight="bold">
           {initialData ? "Edit Employee" : "Create New Employee"}
         </Typography>
@@ -283,8 +283,8 @@ export default function EmployeeDialog({
             {Object.keys(PERMISSION_BLOCKS).map((blockKey) => {
               const allSelected = isBlockAllSelected(blockKey);
               return (
-                <Paper key={blockKey} variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "#fafafa" }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #eaeaea", pb: 1, mb: 1.5 }}>
+                <Paper key={blockKey} variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: "background.default", borderColor: "divider" }}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: 1, borderColor: "divider", pb: 1, mb: 1.5 }}>
                     <Typography variant="subtitle2" fontWeight="bold" color="primary">
                       {blockKey}
                     </Typography>
@@ -296,7 +296,7 @@ export default function EmployeeDialog({
                           onChange={(e) => handleSelectAllBlock(blockKey, e.target.checked)}
                         />
                       }
-                      label={<span style={{ fontSize: "12px", fontWeight: "bold" }}>Select All</span>}
+                      label={<Typography variant="caption" fontWeight="bold">Select All</Typography>}
                     />
                   </Box>
                   <FormGroup sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1 }}>
@@ -310,7 +310,7 @@ export default function EmployeeDialog({
                             onChange={(e) => handlePermissionChange(perm.key, e.target.checked)}
                           />
                         }
-                        label={<span style={{ fontSize: "13px" }}>{perm.label}</span>}
+                        label={<Typography variant="body2" sx={{ fontSize: "13px" }}>{perm.label}</Typography>}
                       />
                     ))}
                   </FormGroup>
@@ -323,15 +323,16 @@ export default function EmployeeDialog({
           {backendError && (
             <Box sx={{
               p: 1.5,
-              border: "1px solid #fecaca",
-              bgcolor: "#fef2f2",
+              border: 1,
+              borderColor: "error.main",
+              bgcolor: (theme) => theme.palette.mode === "dark" ? "rgba(220, 38, 38, 0.12)" : "#fef2f2",
               borderRadius: 2,
               display: "flex",
               alignItems: "center",
               gap: 1
             }}>
-              <ErrorOutlineIcon sx={{ color: "#dc2626", fontSize: 20 }} />
-              <Typography variant="body2" sx={{ color: "#dc2626", fontWeight: 600 }}>
+              <ErrorOutlineIcon color="error" sx={{ fontSize: 20 }} />
+              <Typography variant="body2" color="error.main" sx={{ fontWeight: 600 }}>
                 Error: {backendError}
               </Typography>
             </Box>

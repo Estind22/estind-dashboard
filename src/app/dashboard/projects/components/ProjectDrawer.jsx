@@ -42,6 +42,8 @@ const projectSchema = z.object({
         z.object({
           areaValue: z.coerce.number().min(1),
           areaUnit: z.enum(["Sq-Ft", "Sq-Yd", "Sq-Mt", "Gaj", "Acre"]).default("Sq-Ft"),
+          price: z.coerce.number().min(0).default(0),
+          tokenAmount: z.coerce.number().min(0).default(0),
         })
       ).default([]),
     })
@@ -511,7 +513,7 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                 {configurationsValue.length > 0 && (
                   <Stack spacing={2}>
                     {configurationsValue.map((cfg) => {
-                      const draft = sizeInputs[cfg.bhk] || { areaValue: "", areaUnit: "Sq-Ft" };
+                      const draft = sizeInputs[cfg.bhk] || { areaValue: "", areaUnit: "Sq-Ft", price: "", tokenAmount: "" };
                       return (
                         <Box
                           key={cfg.bhk}
@@ -541,26 +543,30 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                           {/* Existing Sizes Chips */}
                           {cfg.sizes?.length > 0 && (
                             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
-                              {cfg.sizes.map((sz, sIdx) => (
-                                <Chip
-                                  key={sIdx}
-                                  label={`${sz.areaValue} ${sz.areaUnit}`}
-                                  size="small"
-                                  onDelete={() => {
-                                    const updated = configurationsValue.map((c) =>
-                                      Number(c.bhk) === Number(cfg.bhk)
-                                        ? { ...c, sizes: c.sizes.filter((_, idx) => idx !== sIdx) }
-                                        : c
-                                    );
-                                    setValue("configurations", updated, { shouldDirty: true });
-                                  }}
-                                />
-                              ))}
+                              {cfg.sizes.map((sz, sIdx) => {
+                                const priceTag = sz.price > 0 ? ` · ₹${Number(sz.price).toLocaleString("en-IN")}` : "";
+                                const tokenTag = sz.tokenAmount > 0 ? ` · Token ₹${Number(sz.tokenAmount).toLocaleString("en-IN")}` : "";
+                                return (
+                                  <Chip
+                                    key={sIdx}
+                                    label={`${sz.areaValue} ${sz.areaUnit}${priceTag}${tokenTag}`}
+                                    size="small"
+                                    onDelete={() => {
+                                      const updated = configurationsValue.map((c) =>
+                                        Number(c.bhk) === Number(cfg.bhk)
+                                          ? { ...c, sizes: c.sizes.filter((_, idx) => idx !== sIdx) }
+                                          : c
+                                      );
+                                      setValue("configurations", updated, { shouldDirty: true });
+                                    }}
+                                  />
+                                );
+                              })}
                             </Box>
                           )}
 
                           {/* Add Size to this BHK */}
-                          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }}>
+                          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ sm: "center" }} flexWrap="wrap" useFlexGap>
                             <TextField
                               label="Area Size"
                               type="number"
@@ -574,10 +580,10 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                                 }))
                               }
                               slotProps={{ htmlInput: { min: 1 } }}
-                              sx={{ width: { xs: "100%", sm: 140 } }}
+                              sx={{ width: { xs: "100%", sm: 120 } }}
                               disabled={isPending}
                             />
-                            <FormControl size="small" sx={{ width: { xs: "100%", sm: 120 } }}>
+                            <FormControl size="small" sx={{ width: { xs: "100%", sm: 105 } }}>
                               <InputLabel>Unit</InputLabel>
                               <Select
                                 label="Unit"
@@ -594,21 +600,61 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                                 ))}
                               </Select>
                             </FormControl>
+                            <TextField
+                              label="Price (₹)"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 7500000"
+                              value={draft.price ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, price: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 135 } }}
+                              disabled={isPending}
+                            />
+                            <TextField
+                              label="Token (₹)"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 10000"
+                              value={draft.tokenAmount ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, tokenAmount: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 120 } }}
+                              disabled={isPending}
+                            />
                             <Button
                               variant="contained"
                               size="small"
                               disabled={isPending || !draft.areaValue || Number(draft.areaValue) <= 0}
                               onClick={() => {
                                 const areaNum = Number(draft.areaValue);
+                                const priceNum = Number(draft.price) || 0;
+                                const tokenNum = Number(draft.tokenAmount) || 0;
                                 const updated = configurationsValue.map((c) =>
                                   Number(c.bhk) === Number(cfg.bhk)
-                                    ? { ...c, sizes: [...(c.sizes || []), { areaValue: areaNum, areaUnit: draft.areaUnit }] }
+                                    ? {
+                                        ...c,
+                                        sizes: [
+                                          ...(c.sizes || []),
+                                          { areaValue: areaNum, areaUnit: draft.areaUnit, price: priceNum, tokenAmount: tokenNum },
+                                        ],
+                                      }
                                     : c
                                 );
                                 setValue("configurations", updated, { shouldDirty: true });
                                 setSizeInputs((prev) => ({
                                   ...prev,
-                                  [cfg.bhk]: { areaValue: "", areaUnit: draft.areaUnit }
+                                  [cfg.bhk]: { areaValue: "", areaUnit: draft.areaUnit, price: "", tokenAmount: "" }
                                 }));
                               }}
                               sx={{ height: 40, textTransform: "none", fontWeight: 700 }}

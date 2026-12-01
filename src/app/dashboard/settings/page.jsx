@@ -9,7 +9,9 @@ import {
   Button,
   Typography,
   Paper,
-  InputAdornment
+  InputAdornment,
+  Switch,
+  FormControlLabel,
 } from "@mui/material";
 import InnerDashboardLayout from "@/components/dashboard/InnerDashboardLayout";
 import { useSettings } from "@/hooks/useSettings";
@@ -18,6 +20,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState(0);
   const { getSettingQuery, updateSetting } = useSettings();
   const { data: response, isLoading } = getSettingQuery("property_posting_charge");
+  const { data: legalResponse, isLoading: legalLoading } = getSettingQuery("legal_support_enabled");
 
   const [chargeAmount, setChargeAmount] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -27,6 +30,15 @@ export default function SettingsPage() {
       setChargeAmount(response.data.data.value || 0);
     }
   }, [response]);
+
+  const legalEnabled = legalResponse?.data?.data?.value ?? true;
+
+  const handleToggleLegalSupport = (e) => {
+    updateSetting.mutate({
+      key: "legal_support_enabled",
+      value: e.target.checked,
+    });
+  };
 
   const handleSaveCharges = async (e) => {
     e.preventDefault();
@@ -60,11 +72,12 @@ export default function SettingsPage() {
             }}
           >
             <Tab label="Property Posting Charges" />
+            <Tab label="Legal Support" />
           </Tabs>
         </Box>
 
         {activeTab === 0 && (
-          <Paper elevation={0} sx={{ p: 4, borderRadius: 3, border: 1, borderColor: "grey.200", maxWidth: 600 }}>
+          <Paper elevation={0} sx={{ p: 4, borderRadius: 3, border: 1, borderColor: "divider", maxWidth: 600 }}>
             <form onSubmit={handleSaveCharges} className="space-y-6">
               <div>
                 <Typography variant="h6" fontWeight="800" sx={{ mb: 1 }}>
@@ -102,6 +115,32 @@ export default function SettingsPage() {
                 {saving ? "Saving Changes..." : "Save Settings"}
               </Button>
             </form>
+          </Paper>
+        )}
+
+        {activeTab === 1 && (
+          <Paper elevation={0} sx={{ p: 4, borderRadius: 3, border: 1, borderColor: "divider", maxWidth: 600 }}>
+            <Typography variant="h6" fontWeight="800" sx={{ mb: 1 }}>
+              Legal Support Service Availability
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+              Turn Legal Support ON or OFF for the public website. When turned OFF, customers will see a temporarily unavailable notice and will not be able to submit new legal enquiries.
+            </Typography>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={Boolean(legalEnabled)}
+                  onChange={handleToggleLegalSupport}
+                  disabled={legalLoading || updateSetting.isPending}
+                  color="primary"
+                />
+              }
+              label={
+                <Typography variant="body1" fontWeight="700">
+                  {legalEnabled ? "Service Active (Visible & Accepting Enquiries)" : "Service Paused (Disabled on Website)"}
+                </Typography>
+              }
+            />
           </Paper>
         )}
       </Box>

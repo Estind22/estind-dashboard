@@ -157,6 +157,8 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
   const postedByValue = watch("postedBy");
   const ownerDetailsValue = watch("ownerDetails");
 
+  const localityValue = watch("locality");
+
   // Fetch localities dynamically based on selected city in drawer
   const localitiesDataQuery = localitiesQuery({ city: cityValue, active: "true", page: 1, limit: 100 });
   const localitiesList = localitiesDataQuery?.data?.data?.data?.localities || localitiesDataQuery?.data?.data || [];
@@ -169,16 +171,40 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
   const projectConfigurations = selectedProjectObj?.configurations || [];
   const selectedConfig = projectConfigurations.find((c) => Number(c.bhk) === Number(bhkValue)) || null;
 
-  // Auto-generate slug from title
+  // Auto-generate clean base slug on create (avoids duplicating "-in-locality-city" already appended on website URLs)
   useEffect(() => {
-    if (titleValue) {
-      const generated = titleValue
-        .toLowerCase().trim()
-        .replace(/[^a-z0-9\s-]/g, "")
-        .replace(/\s+/g, "-");
-      setValue("slug", generated, { shouldValidate: true });
+    if (isEditing || !titleValue) return;
+
+    let generated = titleValue
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    const selectedCityObj = citiesList.find((c) => c._id === cityValue);
+    const selectedLocObj = localitiesList.find((l) => l._id === localityValue);
+
+    const locToken = selectedLocObj?.slug || "";
+    const cityToken = selectedCityObj?.slug || "";
+
+    const stripPatterns = [
+      /-for-(?:sale|rent)(?:-in-.*)?$/,
+      locToken && cityToken ? new RegExp(`(?:-in)?-${locToken}(?:-in)?-${cityToken}$`) : null,
+      locToken ? new RegExp(`(?:-in)?-${locToken}$`) : null,
+      cityToken ? new RegExp(`(?:-in)?-${cityToken}$`) : null,
+    ].filter(Boolean);
+
+    for (const pattern of stripPatterns) {
+      const candidate = generated.replace(pattern, "").replace(/^-|-$/g, "");
+      if (candidate.length >= 4) {
+        generated = candidate;
+      }
     }
-  }, [titleValue, setValue]);
+
+    setValue("slug", generated || "property", { shouldValidate: true });
+  }, [titleValue, cityValue, localityValue, isEditing, citiesList, localitiesList, setValue]);
 
   // Set property type dynamically default choice on sector toggle
   useEffect(() => {
@@ -636,8 +662,11 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                             onClick={() => {
                               setValue("bhk", cfg.bhk, { shouldDirty: true });
                               if (cfg.sizes?.length === 1) {
-                                setValue("areaValue", cfg.sizes[0].areaValue, { shouldDirty: true });
-                                setValue("areaUnit", cfg.sizes[0].areaUnit || "Sq-Ft", { shouldDirty: true });
+                                const onlySz = cfg.sizes[0];
+                                setValue("areaValue", onlySz.areaValue, { shouldDirty: true });
+                                setValue("areaUnit", onlySz.areaUnit || "Sq-Ft", { shouldDirty: true });
+                                if (onlySz.price > 0) setValue("price", onlySz.price, { shouldDirty: true });
+                                if (onlySz.tokenAmount > 0) setValue("tokenAmount", onlySz.tokenAmount, { shouldDirty: true });
                               }
                             }}
                           />
@@ -658,13 +687,15 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                             return (
                               <Chip
                                 key={`${sz.areaValue}-${sz.areaUnit}-${sIdx}`}
-                                label={`${sz.areaValue} ${sz.areaUnit || "Sq-Ft"}`}
+                                label={`${sz.areaValue} ${sz.areaUnit || "Sq-Ft"}${sz.price > 0 ? ` · ₹${Number(sz.price).toLocaleString("en-IN")}` : ""}`}
                                 size="small"
                                 color={isSelectedSize ? "secondary" : "default"}
                                 variant={isSelectedSize ? "filled" : "outlined"}
                                 onClick={() => {
                                   setValue("areaValue", sz.areaValue, { shouldDirty: true });
                                   setValue("areaUnit", sz.areaUnit || "Sq-Ft", { shouldDirty: true });
+                                  if (sz.price > 0) setValue("price", sz.price, { shouldDirty: true });
+                                  if (sz.tokenAmount > 0) setValue("tokenAmount", sz.tokenAmount, { shouldDirty: true });
                                 }}
                               />
                             );

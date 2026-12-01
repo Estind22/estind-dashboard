@@ -43,6 +43,7 @@ import {
   Business as BusinessIcon,
   Settings as SettingsIcon,
   AccountBalanceWallet as AccountBalanceWalletIcon,
+  Gavel as GavelIcon,
 } from "@mui/icons-material";
 
 import LogoutButton from "@/components/auth/LogoutButton";
@@ -114,6 +115,11 @@ export default function DesktopSidebar({ expanded, onToggle }) {
         label: "Enquiries",
         icon: <DescriptionIcon />,
         path: "/dashboard/enquiries",
+      },
+      {
+        label: "Legal Enquiries",
+        icon: <GavelIcon />,
+        path: "/dashboard/legal-enquiries",
       },
       {
         label: "Cities",

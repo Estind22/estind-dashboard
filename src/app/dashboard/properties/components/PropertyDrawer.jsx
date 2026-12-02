@@ -43,6 +43,7 @@ const propertySchema = z.object({
   deposit: z.string().optional(),
   bhk: z.coerce.number().min(0, "BHK count cannot be less than 0").nullable().optional(),
   bathrooms: z.coerce.number().min(0, "Bathrooms count cannot be less than 0").nullable().optional(),
+  balconies: z.coerce.number().min(0, "Balconies count cannot be less than 0").nullable().optional(),
   floor: z.coerce.number().min(0, "Floor cannot be less than 0").nullable().optional(),
   furnishingStatus: z.string().optional().or(z.literal("")),
   areaValue: z.coerce.number().min(1, "Area value must be positive"),
@@ -135,7 +136,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
       title: "", slug: "", city: "", locality: "", project: "", keyman: "",
       listingType: "Sale", sectorType: "Residential", propertyType: "",
       price: 0, tokenAmount: 0, deposit: "",
-      bhk: null, bathrooms: null, floor: null, furnishingStatus: "",
+      bhk: null, bathrooms: null, balconies: null, floor: null, furnishingStatus: "",
       areaValue: 0, areaUnit: "Sq-Ft", facing: "", parking: 0,
       bookingStatus: "Available", active: true, description: "",
       amenities: [], images: [],
@@ -233,6 +234,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
         deposit: editingProperty.deposit || "",
         bhk: editingProperty.bhk ?? null,
         bathrooms: editingProperty.bathrooms ?? null,
+        balconies: editingProperty.balconies ?? null,
         floor: editingProperty.floor ?? null,
         furnishingStatus: editingProperty.furnishingStatus || "",
         areaValue: editingProperty.areaValue || 0,
@@ -262,7 +264,7 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
         title: "", slug: "", city: "", locality: "", project: "", keyman: "",
         listingType: "Sale", sectorType: "Residential", propertyType: "",
         price: 0, tokenAmount: 0, deposit: "",
-        bhk: null, bathrooms: null, floor: null, furnishingStatus: "",
+        bhk: null, bathrooms: null, balconies: null, floor: null, furnishingStatus: "",
         areaValue: 0, areaUnit: "Sq-Ft", facing: "", parking: 0,
         bookingStatus: "Available", active: true, description: "",
         amenities: [], images: []
@@ -667,6 +669,24 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                                 setValue("areaUnit", onlySz.areaUnit || "Sq-Ft", { shouldDirty: true });
                                 if (onlySz.price > 0) setValue("price", onlySz.price, { shouldDirty: true });
                                 if (onlySz.tokenAmount > 0) setValue("tokenAmount", onlySz.tokenAmount, { shouldDirty: true });
+                                if (onlySz.bathrooms !== null && onlySz.bathrooms !== undefined && onlySz.bathrooms !== "") {
+                                  setValue("bathrooms", onlySz.bathrooms, { shouldDirty: true });
+                                }
+                                if (onlySz.balconies !== null && onlySz.balconies !== undefined && onlySz.balconies !== "") {
+                                  setValue("balconies", onlySz.balconies, { shouldDirty: true });
+                                }
+                                if (onlySz.floor !== null && onlySz.floor !== undefined && onlySz.floor !== "") {
+                                  setValue("floor", onlySz.floor, { shouldDirty: true });
+                                }
+                                if (onlySz.furnishingStatus) {
+                                  setValue("furnishingStatus", onlySz.furnishingStatus, { shouldDirty: true });
+                                }
+                                if (onlySz.facing) {
+                                  setValue("facing", onlySz.facing, { shouldDirty: true });
+                                }
+                                if (onlySz.parking !== null && onlySz.parking !== undefined && onlySz.parking !== "") {
+                                  setValue("parking", onlySz.parking, { shouldDirty: true });
+                                }
                               }
                             }}
                           />
@@ -696,6 +716,24 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                                   setValue("areaUnit", sz.areaUnit || "Sq-Ft", { shouldDirty: true });
                                   if (sz.price > 0) setValue("price", sz.price, { shouldDirty: true });
                                   if (sz.tokenAmount > 0) setValue("tokenAmount", sz.tokenAmount, { shouldDirty: true });
+                                  if (sz.bathrooms !== null && sz.bathrooms !== undefined && sz.bathrooms !== "") {
+                                    setValue("bathrooms", sz.bathrooms, { shouldDirty: true });
+                                  }
+                                  if (sz.balconies !== null && sz.balconies !== undefined && sz.balconies !== "") {
+                                    setValue("balconies", sz.balconies, { shouldDirty: true });
+                                  }
+                                  if (sz.floor !== null && sz.floor !== undefined && sz.floor !== "") {
+                                    setValue("floor", sz.floor, { shouldDirty: true });
+                                  }
+                                  if (sz.furnishingStatus) {
+                                    setValue("furnishingStatus", sz.furnishingStatus, { shouldDirty: true });
+                                  }
+                                  if (sz.facing) {
+                                    setValue("facing", sz.facing, { shouldDirty: true });
+                                  }
+                                  if (sz.parking !== null && sz.parking !== undefined && sz.parking !== "") {
+                                    setValue("parking", sz.parking, { shouldDirty: true });
+                                  }
                                 }}
                               />
                             );
@@ -840,6 +878,25 @@ export default function PropertyDrawer({ open, onClose, editingProperty = null }
                         slotProps={{ htmlInput: { min: 0 } }}
                         error={!!errors.bathrooms}
                         helperText={errors.bathrooms?.message}
+                        disabled={isPending}
+                      />
+                    )}
+                  />
+
+                  <Controller
+                    name="balconies"
+                    control={control}
+                    render={({ field }) => (
+                      <TextField
+                        {...field}
+                        value={field.value ?? ""}
+                        label="Balconies count"
+                        type="number"
+                        size="small"
+                        fullWidth
+                        slotProps={{ htmlInput: { min: 0 } }}
+                        error={!!errors.balconies}
+                        helperText={errors.balconies?.message}
                         disabled={isPending}
                       />
                     )}

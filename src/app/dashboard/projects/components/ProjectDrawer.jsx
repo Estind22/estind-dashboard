@@ -44,6 +44,12 @@ const projectSchema = z.object({
           areaUnit: z.enum(["Sq-Ft", "Sq-Yd", "Sq-Mt", "Gaj", "Acre"]).default("Sq-Ft"),
           price: z.coerce.number().min(0).default(0),
           tokenAmount: z.coerce.number().min(0).default(0),
+          bathrooms: z.union([z.coerce.number().min(0), z.literal(""), z.null()]).optional().transform((v) => (v === "" || v === undefined ? null : v)),
+          balconies: z.union([z.coerce.number().min(0), z.literal(""), z.null()]).optional().transform((v) => (v === "" || v === undefined ? null : v)),
+          floor: z.union([z.coerce.number().min(0), z.literal(""), z.null()]).optional().transform((v) => (v === "" || v === undefined ? null : v)),
+          furnishingStatus: z.string().optional().default(""),
+          facing: z.string().optional().default(""),
+          parking: z.coerce.number().min(0).optional().default(0),
         })
       ).default([]),
     })
@@ -513,7 +519,18 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                 {configurationsValue.length > 0 && (
                   <Stack spacing={2}>
                     {configurationsValue.map((cfg) => {
-                      const draft = sizeInputs[cfg.bhk] || { areaValue: "", areaUnit: "Sq-Ft", price: "", tokenAmount: "" };
+                      const draft = sizeInputs[cfg.bhk] || {
+                        areaValue: "",
+                        areaUnit: "Sq-Ft",
+                        price: "",
+                        tokenAmount: "",
+                        bathrooms: "",
+                        balconies: "",
+                        floor: "",
+                        furnishingStatus: "",
+                        facing: "",
+                        parking: "",
+                      };
                       return (
                         <Box
                           key={cfg.bhk}
@@ -546,10 +563,13 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                               {cfg.sizes.map((sz, sIdx) => {
                                 const priceTag = sz.price > 0 ? ` · ₹${Number(sz.price).toLocaleString("en-IN")}` : "";
                                 const tokenTag = sz.tokenAmount > 0 ? ` · Token ₹${Number(sz.tokenAmount).toLocaleString("en-IN")}` : "";
+                                const bathTag = sz.bathrooms !== null && sz.bathrooms !== undefined && sz.bathrooms !== "" ? ` · ${sz.bathrooms} Bath` : "";
+                                const balcTag = sz.balconies !== null && sz.balconies !== undefined && sz.balconies !== "" ? ` · ${sz.balconies} Balc` : "";
+                                const furnTag = sz.furnishingStatus ? ` · ${sz.furnishingStatus}` : "";
                                 return (
                                   <Chip
                                     key={sIdx}
-                                    label={`${sz.areaValue} ${sz.areaUnit}${priceTag}${tokenTag}`}
+                                    label={`${sz.areaValue} ${sz.areaUnit}${priceTag}${tokenTag}${bathTag}${balcTag}${furnTag}`}
                                     size="small"
                                     onDelete={() => {
                                       const updated = configurationsValue.map((c) =>
@@ -632,6 +652,102 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                               sx={{ width: { xs: "100%", sm: 120 } }}
                               disabled={isPending}
                             />
+                            <TextField
+                              label="Bathrooms"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 2"
+                              value={draft.bathrooms ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, bathrooms: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 100 } }}
+                              disabled={isPending}
+                            />
+                            <TextField
+                              label="Balconies"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 2"
+                              value={draft.balconies ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, balconies: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 100 } }}
+                              disabled={isPending}
+                            />
+                            <TextField
+                              label="Floor"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 4"
+                              value={draft.floor ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, floor: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 90 } }}
+                              disabled={isPending}
+                            />
+                            <FormControl size="small" sx={{ width: { xs: "100%", sm: 145 } }}>
+                              <InputLabel>Furnishing</InputLabel>
+                              <Select
+                                label="Furnishing"
+                                value={draft.furnishingStatus ?? ""}
+                                onChange={(e) =>
+                                  setSizeInputs((prev) => ({
+                                    ...prev,
+                                    [cfg.bhk]: { ...draft, furnishingStatus: e.target.value }
+                                  }))
+                                }
+                              >
+                                <MenuItem value="">None</MenuItem>
+                                <MenuItem value="Unfurnished">Unfurnished</MenuItem>
+                                <MenuItem value="Semi-Furnished">Semi-Furnished</MenuItem>
+                                <MenuItem value="Fully-Furnished">Fully-Furnished</MenuItem>
+                              </Select>
+                            </FormControl>
+                            <TextField
+                              label="Facing"
+                              size="small"
+                              placeholder="e.g. East"
+                              value={draft.facing ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, facing: e.target.value }
+                                }))
+                              }
+                              sx={{ width: { xs: "100%", sm: 110 } }}
+                              disabled={isPending}
+                            />
+                            <TextField
+                              label="Parking"
+                              type="number"
+                              size="small"
+                              placeholder="e.g. 1"
+                              value={draft.parking ?? ""}
+                              onChange={(e) =>
+                                setSizeInputs((prev) => ({
+                                  ...prev,
+                                  [cfg.bhk]: { ...draft, parking: e.target.value }
+                                }))
+                              }
+                              slotProps={{ htmlInput: { min: 0 } }}
+                              sx={{ width: { xs: "100%", sm: 95 } }}
+                              disabled={isPending}
+                            />
                             <Button
                               variant="contained"
                               size="small"
@@ -646,7 +762,18 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                                         ...c,
                                         sizes: [
                                           ...(c.sizes || []),
-                                          { areaValue: areaNum, areaUnit: draft.areaUnit, price: priceNum, tokenAmount: tokenNum },
+                                          {
+                                            areaValue: areaNum,
+                                            areaUnit: draft.areaUnit,
+                                            price: priceNum,
+                                            tokenAmount: tokenNum,
+                                            bathrooms: draft.bathrooms !== "" ? Number(draft.bathrooms) : null,
+                                            balconies: draft.balconies !== "" ? Number(draft.balconies) : null,
+                                            floor: draft.floor !== "" ? Number(draft.floor) : null,
+                                            furnishingStatus: draft.furnishingStatus || "",
+                                            facing: (draft.facing || "").trim(),
+                                            parking: draft.parking !== "" ? Number(draft.parking) : 0,
+                                          },
                                         ],
                                       }
                                     : c
@@ -654,7 +781,18 @@ export default function ProjectDrawer({ open, onClose, editingProject = null, on
                                 setValue("configurations", updated, { shouldDirty: true });
                                 setSizeInputs((prev) => ({
                                   ...prev,
-                                  [cfg.bhk]: { areaValue: "", areaUnit: draft.areaUnit, price: "", tokenAmount: "" }
+                                  [cfg.bhk]: {
+                                    areaValue: "",
+                                    areaUnit: draft.areaUnit,
+                                    price: "",
+                                    tokenAmount: "",
+                                    bathrooms: "",
+                                    balconies: "",
+                                    floor: "",
+                                    furnishingStatus: "",
+                                    facing: "",
+                                    parking: "",
+                                  }
                                 }));
                               }}
                               sx={{ height: 40, textTransform: "none", fontWeight: 700 }}
